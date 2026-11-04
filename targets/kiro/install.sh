@@ -3,11 +3,43 @@
 ROOT=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )/../.." &> /dev/null && pwd )
 source $ROOT/scripts/shared.sh
 
+# macOS has a Homebrew formula. On Linux the official universal installer
+# downloads and unpacks a release archive, so curl and unzip must already
+# be present. Supported on recent Ubuntu, Fedora and Amazon Linux 2023
+# (x86_64 and aarch64). See https://cli.kiro.dev/install.
+install_kiro_cli_linux() {
+  curl -fsSL https://cli.kiro.dev/install | bash
+}
+
+install_mac() {
+  brew install kiro-cli
+}
+
+install_ubuntu() {
+  sudo apt install -y curl unzip
+  install_kiro_cli_linux
+}
+
+install_centos() {
+  sudo yum install -y curl unzip
+  install_kiro_cli_linux
+}
+
 install() {
   local this=$(get_source)
 
   log "Installing kiro-cli"
-  brew install kiro-cli
+  if is_mac; then
+    install_mac
+  fi
+
+  if is_ubuntu; then
+    install_ubuntu
+  fi
+
+  if is_centos; then
+    install_centos
+  fi
 
   log "Installing uv (Python package manager)"
   curl -LsSf https://astral.sh/uv/install.sh | sh
