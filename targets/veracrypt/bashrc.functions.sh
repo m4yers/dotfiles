@@ -41,6 +41,31 @@ crypt-create() {
     --random-source=/dev/urandom
 }
 
+# crypt-replace <path>   deletes the file and creates a container of the
+# same size at the same path. The old contents are not kept.
+crypt-replace() {
+  if [[ $# -ne 1 ]]; then
+    echo "Usage: crypt-replace <path>" >&2
+    return 1
+  fi
+  if [[ ! -f $1 ]]; then
+    echo "crypt-replace: $1 is not a regular file" >&2
+    return 1
+  fi
+  local size
+  if [[ "$(uname -s)" == "Darwin" ]]; then
+    size=$(stat -f %z -- "$1")
+  else
+    size=$(stat -c %s -- "$1")
+  fi
+  local answer
+  read -r -p "Delete $1 ($size bytes) and replace it with a container? [y/N] " answer
+  if [[ $answer != [yY] ]]; then
+    return 1
+  fi
+  rm -- "$1" && crypt-create "$1" "$size"
+}
+
 # crypt-mount <path>   mounts vault.hc at /Volumes/vault
 crypt-mount() {
   if [[ $# -ne 1 ]]; then
@@ -74,6 +99,6 @@ crypt-umount-all() {
   _crypt_bin --dismount
 }
 
-crypt-umount-list() {
+crypt-list() {
   _crypt_bin --list
 }
