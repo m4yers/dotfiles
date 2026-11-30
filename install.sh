@@ -40,7 +40,7 @@ setup_home() {
   declare -a targets=("repos" "bash" "git" "delta" "tmux" "vim" "ranger" "scripts" "markdown")
 
   if is_mac; then
-    targets+=("iterm")
+    targets+=("iterm" "veracrypt")
   fi
 
   # kiro installs the generic skills/steering/agents used on any machine.
