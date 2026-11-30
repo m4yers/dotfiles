@@ -5,10 +5,9 @@ ROOT=$( cd -- "$( dirname -- "${BASH_SOURCE[0]}" )/../.." \
 source $ROOT/scripts/shared.sh
 
 install_mac() {
-  # macFUSE ships a kernel extension: approve it in System Settings ->
-  # Privacy & Security after the first install, then reboot.
-  brew install --cask macfuse
-  brew install --cask veracrypt
+  # FUSE-T build of VeraCrypt: no kernel extension, no security approval.
+  # It pulls in the fuse-t cask as a dependency.
+  brew install --cask veracrypt-fuse-t
 }
 
 install_ubuntu() {
