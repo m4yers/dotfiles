@@ -34,6 +34,25 @@ durability of the lesson is clear.
 If you wrote a retro and the issue was then fixed in the same session,
 delete the file from `~/.kiro/retro/pending/`.
 
+## Ask before writing
+
+Never write a retro unprompted. When a lesson qualifies, end the response
+with the proposed fix and a decision prompt, then STOP and wait:
+
+```
+**Learning:** <durable rule, one line>
+**Target:** <skill|steering|prompt> <name> (<path>)
+**Proposed fix:** <concrete diff or description>
+→ fix now, or save as retro?
+```
+
+- **fix now**: apply the fix this session per the `retro` skill's Apply
+  Rules, including the autochecks lint for skill changes. Write no retro.
+- **save as retro**: write it per How to write.
+
+One prompt per lesson. If the user ignores the prompt, do not ask again
+and do not write the retro.
+
 ## How to write
 
 Use the writer script:
@@ -62,5 +81,5 @@ After writing, append at the very end of your response:
 
 `N` is the file count in `~/.kiro/retro/pending/`. Omit the line if `N=0`.
 
-Do NOT implement the change in the same response. The retro captures intent;
-acting happens when the user runs `retro`.
+Once saved, do NOT implement the change. The retro captures intent; acting
+happens when the user runs `retro`.

@@ -1,5 +1,16 @@
 {
   "mcp.loadedBefore": true,
   "chat.enableKnowledge": true,
-  "chat.keybindings.cancelStream": "ctrl+x"
+  "chat.keybindings.cancelStream": "ctrl+x",
+  "chat.agentEngine": "v3",
+  "chat.sessionDashboard.indexResponses": true,
+  "chat.modelPicker.lastUsed": {
+    "claude-opus-5": 1795802912538
+  },
+  "chat.startFullscreen": false,
+  "chat.fullscreenCopyOnSelect": false,
+  "chat.preserveScrollback": false,
+  "chat.uiMode": "tui",
+  "chat.allowAnimations": true,
+  "chat.allowIcons": true
 }
