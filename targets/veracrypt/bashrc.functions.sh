@@ -1,7 +1,32 @@
 #!/usr/bin/env bash
 
-# VeraCrypt file containers. Passwords are always prompted, never passed
-# as arguments, so they stay out of shell history and `ps`.
+# VeraCrypt file containers.
+# 
+# Containers:
+#   crypt-create <path> <size>   create a container (size like 500M, 4G)
+#   crypt-replace <path>         recreate an existing container, same size
+#                                (prompts; old contents are lost)
+#   crypt-mount <path>           mount; mount point is the file name under
+#                                /Volumes (macOS) or /media/$USER (Linux)
+#   crypt-umount <path>          dismount one, by file or mount point
+#   crypt-umount-all             dismount every mounted container
+#   crypt-list                   list mounted containers
+#
+# Drives:
+#   crypt-util-list-drives       list external physical drives
+#   crypt-util-format-drive <dev> <name>
+#                                erase an external drive and format it exFAT
+#                                with name (1-11 chars); prompts before erase
+#
+# Attached containers:
+#   crypt-attached-create <carrier> <size>
+#                                append a new container to carrier in place
+#   crypt-attached-mount <file>  mount the container for the entered marker
+#   crypt-attached-umount <file> dismount it and detach its backing device
+#                                (use this, not crypt-umount, or the mapped
+#                                device stays attached and pins the carrier)
+#   crypt-attached-drop <file>   remove the container and marker, truncating
+#                                the file back to the carrier
 
 _crypt_bin() {
   local app=/Applications/VeraCrypt.app/Contents/MacOS/VeraCrypt
@@ -142,7 +167,7 @@ crypt-util-format-drive() {
 # ---------------------------------------------------------------------------
 # Attached (hidden) containers
 #
-# crypt-attach appends, in place, to a carrier file:
+# crypt-attached-create appends, in place, to a carrier file:
 #   [ carrier ][ zero pad to 512 ][ 512-byte header ][ exFAT container ]
 # The header starts with a marker (sha256 of a passphrase) so crypt-mount
 # -attached can find the container again by scanning for that marker. The carrier keeps its original
@@ -179,16 +204,24 @@ _crypt_marker_offset() {
   echo "$off"
 }
 
-# crypt-attach <carrier> <size>   append a marker + new exFAT container to
-# <carrier> in place. Prompts for a marker passphrase, then the volume
-# password. e.g. crypt-attach holiday.mp4 256M
-crypt-attach() {
-  [[ $# -eq 2 ]] || error "Usage: crypt-attach <carrier> <size, e.g. 256M or 4G>" || return
-  [[ -f $1 ]] || error "crypt-attach: $1 is not a regular file" || return
+# _crypt_abspath <path>   absolute path of an existing file
+_crypt_abspath() {
+  local d b
+  d=$(cd -- "$(dirname -- "$1")" 2>/dev/null && pwd) || return 1
+  b=$(basename -- "$1")
+  echo "$d/$b"
+}
+
+# crypt-attached-create <carrier> <size>   append a marker + new exFAT
+# container to <carrier> in place. Prompts for a marker passphrase, then the
+# volume password. e.g. crypt-attached-create holiday.mp4 256M
+crypt-attached-create() {
+  [[ $# -eq 2 ]] || error "Usage: crypt-attached-create <carrier> <size, e.g. 256M or 4G>" || return
+  [[ -f $1 ]] || error "crypt-attached-create: $1 is not a regular file" || return
   local carrier=$1 size=$2 marker
-  marker=$(_crypt_read_marker) || error "crypt-attach: empty marker passphrase" || return
+  marker=$(_crypt_read_marker) || error "crypt-attached-create: empty marker passphrase" || return
   ! _crypt_marker_offset "$carrier" "$marker" >/dev/null \
-    || error "crypt-attach: $carrier already has a container for this passphrase" || return
+    || error "crypt-attached-create: $carrier already has a container for this passphrase" || return
   local tmp; tmp=$(mktemp -u) || return
   crypt-create "$tmp" "$size" || return
   local csize cur
@@ -206,44 +239,127 @@ crypt-attach() {
     && echo "Attached a $size container to $carrier"
 }
 
-_crypt_mount_attached_mac() {
+_crypt_attached_mount_mac() {
   local file=$1 coff=$2 csize=$3 mount_point=$4
   local dev
   dev=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage \
     -section "$(( coff / 512 )),$(( csize / 512 ))" "$file" | awk 'NR==1{print $1}') \
-    || error "crypt-mount-attached: hdiutil could not map $file" || return
-  _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no \
-    && echo "Mounted attached container from $file at $mount_point (device $dev)"
+    || error "crypt-attached-mount: hdiutil could not map $file" || return
+  if _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no; then
+    echo "Mounted attached container from $file at $mount_point (device $dev)"
+  else
+    hdiutil detach "$dev" >/dev/null 2>&1
+    error "crypt-attached-mount: mount failed, detached $dev"
+  fi
 }
 
-_crypt_mount_attached_linux() {
+_crypt_attached_mount_linux() {
   local file=$1 coff=$2 csize=$3 mount_point=$4
   local dev
   dev=$(sudo losetup --find --show --offset "$coff" --sizelimit "$csize" "$file") \
-    || error "crypt-mount-attached: losetup could not map $file" || return
-  _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no \
-    && echo "Mounted attached container from $file at $mount_point (device $dev)"
+    || error "crypt-attached-mount: losetup could not map $file" || return
+  if _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no; then
+    echo "Mounted attached container from $file at $mount_point (device $dev)"
+  else
+    sudo losetup -d "$dev" >/dev/null 2>&1
+    error "crypt-attached-mount: mount failed, detached $dev"
+  fi
 }
 
-# crypt-mount-attached <file>   prompt for the marker passphrase, find its
+# crypt-attached-mount <file>   prompt for the marker passphrase, find its
 # marker in <file>, and mount the container that follows it.
-crypt-mount-attached() {
-  [[ $# -eq 1 ]] || error "Usage: crypt-mount-attached <file>" || return
-  [[ -f $1 ]] || error "crypt-mount-attached: $1 not found" || return
+crypt-attached-mount() {
+  [[ $# -eq 1 ]] || error "Usage: crypt-attached-mount <file>" || return
+  [[ -f $1 ]] || error "crypt-attached-mount: $1 not found" || return
   local file=$1 marker moff
-  marker=$(_crypt_read_marker) || error "crypt-mount-attached: empty marker passphrase" || return
+  marker=$(_crypt_read_marker) || error "crypt-attached-mount: empty marker passphrase" || return
   moff=$(_crypt_marker_offset "$file" "$marker") \
-    || error "crypt-mount-attached: no container for this passphrase in $file" || return
+    || error "crypt-attached-mount: no container for this passphrase in $file" || return
   local hdr csize
   hdr=$(dd if="$file" bs=1 skip="$moff" count=512 2>/dev/null | tr -d '\0')
   csize=$(echo "$hdr" | awk 'NR==1{print $2}')
-  [[ $csize =~ ^[0-9]+$ ]] || error "crypt-mount-attached: bad attach header in $file" || return
+  [[ $csize =~ ^[0-9]+$ ]] || error "crypt-attached-mount: bad attach header in $file" || return
   local coff=$(( moff + 512 ))
   local name; name=$(basename -- "$file"); name="${name%.*}-attached"
   local mount_point="$(_crypt_mount_root)/$name"
   if is_mac; then
-    _crypt_mount_attached_mac "$file" "$coff" "$csize" "$mount_point"
+    _crypt_attached_mount_mac "$file" "$coff" "$csize" "$mount_point"
   else
-    _crypt_mount_attached_linux "$file" "$coff" "$csize" "$mount_point"
+    _crypt_attached_mount_linux "$file" "$coff" "$csize" "$mount_point"
   fi
+}
+
+# _crypt_attached_devs_mac <abs-file>   every /dev node mapping that file
+_crypt_attached_devs_mac() {
+  hdiutil info 2>/dev/null | awk -v f="$1" '
+    /^image-path/ { sub(/^image-path[ \t]*:[ \t]*/, ""); cur=$0 }
+    /^\/dev\/disk/ { if (cur == f) print $1 }'
+}
+
+_crypt_attached_umount_mac() {
+  local file=$1 mount_point=$2
+  _crypt_bin --dismount "$mount_point" 2>/dev/null
+  local devs dev; devs=$(_crypt_attached_devs_mac "$file")
+  [[ -n $devs ]] || error "crypt-attached-umount: no attached device for $file" || return
+  for dev in $devs; do
+    hdiutil detach "$dev" >/dev/null 2>&1 \
+      || error "crypt-attached-umount: could not detach $dev" || return
+  done
+  echo "Detached attached container for $file"
+}
+
+_crypt_attached_umount_linux() {
+  local file=$1 mount_point=$2
+  _crypt_bin --dismount "$mount_point" 2>/dev/null
+  local devs dev; devs=$(sudo losetup -j "$file" | cut -d: -f1)
+  [[ -n $devs ]] || error "crypt-attached-umount: no loop device for $file" || return
+  for dev in $devs; do
+    sudo losetup -d "$dev" \
+      || error "crypt-attached-umount: could not detach $dev" || return
+  done
+  echo "Detached attached container for $file"
+}
+
+# crypt-attached-umount <file>   dismount the attached container's volume and
+# detach the device that maps <file>. Reverses crypt-attached-mount.
+crypt-attached-umount() {
+  [[ $# -eq 1 ]] || error "Usage: crypt-attached-umount <file>" || return
+  local file; file=$(_crypt_abspath "$1") \
+    || error "crypt-attached-umount: $1 not found" || return
+  local name; name=$(basename -- "$file"); name="${name%.*}-attached"
+  local mount_point="$(_crypt_mount_root)/$name"
+  if is_mac; then
+    _crypt_attached_umount_mac "$file" "$mount_point"
+  else
+    _crypt_attached_umount_linux "$file" "$mount_point"
+  fi
+}
+
+# crypt-attached-drop <file>   remove the attached container and its marker,
+# truncating <file> back to the carrier. A short zero pad (<512 bytes) may
+# remain, since the carrier's original size is not recorded.
+crypt-attached-drop() {
+  [[ $# -eq 1 ]] || error "Usage: crypt-attached-drop <file>" || return
+  [[ -f $1 ]] || error "crypt-attached-drop: $1 not found" || return
+  local file=$1 marker moff devs
+  marker=$(_crypt_read_marker) || error "crypt-attached-drop: empty marker passphrase" || return
+  moff=$(_crypt_marker_offset "$file" "$marker") \
+    || error "crypt-attached-drop: no container for this passphrase in $file" || return
+  if is_mac; then
+    devs=$(_crypt_attached_devs_mac "$(_crypt_abspath "$file")")
+  else
+    devs=$(sudo losetup -j "$file" | cut -d: -f1)
+  fi
+  [[ -z $devs ]] \
+    || error "crypt-attached-drop: $file still mapped ($devs); crypt-attached-umount first" || return
+  local answer
+  read -r -p "Remove the attached container from $file (truncate to $moff bytes)? [y/N] " answer
+  [[ $answer == [yY] ]] || return 1
+  if is_mac; then
+    perl -e 'truncate($ARGV[0], $ARGV[1])' "$file" "$moff" \
+      || error "crypt-attached-drop: truncate failed" || return
+  else
+    truncate -s "$moff" "$file" || error "crypt-attached-drop: truncate failed" || return
+  fi
+  echo "Removed attached container from $file"
 }
