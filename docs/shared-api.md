@@ -28,6 +28,11 @@ all target install scripts.
 | `get_target_config` | `~/.config/dotfiles/<target>`    |
 | `get_source`        | Full path to the target directory|
 
+The target is the directory of the file that started the call chain:
+the executed `install.sh` during install, or the `bashrc.*.sh` that
+defines the function when it is called from the prompt. So these also
+work inside target shell functions.
+
 ## Bash Config Management
 
 These write to `~/.config/dotfiles/<target>` which gets
@@ -48,8 +53,11 @@ sourced from `~/.bashrc`.
 | Function          | Effect                          |
 |-------------------|---------------------------------|
 | `log "msg"`       | Purple prefixed message         |
-| `error "msg" [c]` | Red prefixed message, return c  |
+| `error "msg" [c]` | Red prefixed message to stderr, return c |
 | `message "m" [c]` | Colored prefixed message        |
+
+`error` returns non-zero, so a check fits on one line:
+`[[ -f $1 ]] || error "$1 not found" || return`.
 
 ## Utilities
 

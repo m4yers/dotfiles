@@ -45,13 +45,20 @@ is_arm() {
   test $arch == 'aarch64' -o $arch == 'arm64'
 }
 
+# Prints the file that started the current call chain. During install that
+# is the executed install.sh. When a function from a sourced bashrc.*.sh is
+# called from the prompt, it is the file that defines the function.
+_caller_file() {
+  echo "${BASH_SOURCE[${#BASH_SOURCE[@]}-1]}"
+}
+
 get_target_folder() {
-  local target_dir=$( cd "$( dirname "$0" )" && pwd )
+  local target_dir=$( cd "$( dirname "$(_caller_file)" )" && pwd )
   echo $(dirname "$target_dir")
 }
 
 get_target_name() {
-  local target_dir=$( cd "$( dirname "$0" )" && pwd )
+  local target_dir=$( cd "$( dirname "$(_caller_file)" )" && pwd )
   echo $(basename "$target_dir")
 }
 
@@ -86,7 +93,7 @@ error() {
   local message=${1:-"Something went wrong"}
   local code=${2:-1}
   local color=31
-  message "$message" 31
+  message "$message" 31 >&2
   return $code
 }
 

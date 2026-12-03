@@ -84,6 +84,19 @@ Keep the summary to the items themselves, no commentary. Do not edit
   `if ! is_sourced; then install; fi` guard.
 - Package commands must match their OS branch: `brew`/`is_mac`,
   `apt`/`is_ubuntu`, `yum`/`is_centos`.
+- Use `shared.sh` helpers (`is_mac`, `is_linux`, `is_ubuntu`, ...) for
+  OS and environment checks in `install.sh` and `bashrc.*.sh` files.
+  Don't inline `uname` or `/etc/os-release` tests. `bashrc.*.sh` can
+  call them because `~/.bashrc` sources `shared.sh` first.
+- If a helper would be useful to more than one target, put it in
+  `shared.sh` and document it in `docs/shared-api.md`, instead of
+  defining it in a single target.
+- When a function needs more than a line or two of OS- or arch-specific
+  code, write one full variant of it per platform with a suffix
+  (`_foo_mac`, `_foo_linux`, `_foo_x86`, ...). The main function checks
+  the arguments, then calls one variant with `is_mac`/`is_linux`/`is_x86`.
+  Don't break the platform code into many small per-step helpers.
+  One-line differences can stay inline.
 - Run the review checklist on any target you add or change.
 - Installers mutate `$HOME` (root `install.sh` overwrites `~/.bashrc`,
   `targets/kiro/install.sh` wipes `~/.kiro`, `ln -s -f` replaces files).
