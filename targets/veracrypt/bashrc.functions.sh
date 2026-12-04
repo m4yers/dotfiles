@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # VeraCrypt file containers.
-# 
+#
 # Containers:
 #   crypt-create <path> <size>   create a container (size like 500M, 4G)
 #   crypt-replace <path>         recreate an existing container, same size
@@ -45,7 +45,32 @@ _crypt_mount_root() {
   fi
 }
 
+# _crypt_is_mounted <mount-point>   true if something is mounted there.
+# VeraCrypt's mount/dismount exit codes are unreliable on fuse-t, so callers
+# verify the real mount table instead of trusting them.
+_crypt_is_mounted() {
+  mount | grep -qF " on $1 "
+}
+
+# _crypt_list_count   number of VeraCrypt volumes currently mounted
+_crypt_list_count() {
+  _crypt_bin --list 2>/dev/null | grep -cE '^[0-9]+:'
+}
+
+# _crypt_dismount <veracrypt-target> <mount-point>   dismount and verify,
+# retrying the flaky fuse-t dismount; succeeds once the mount point is clear
+_crypt_dismount() {
+  local target=$1 mp=$2 i
+  for i in 1 2 3; do
+    _crypt_is_mounted "$mp" || return 0
+    _crypt_bin --dismount "$target" >/dev/null 2>&1
+    sleep 1
+  done
+  _crypt_is_mounted "$mp" && return 1 || return 0
+}
+
 # crypt-create <path> <size>   e.g. crypt-create /Volumes/USB/vault.hc 4G
+# FAT (FAT32) so VeraCrypt formats it itself; no single file over 4G.
 crypt-create() {
   [[ $# -eq 2 ]] || error "Usage: crypt-create <path> <size, e.g. 500M or 4G>" || return
   [[ ! -e $1 ]] || error "crypt-create: $1 already exists" || return
@@ -54,7 +79,7 @@ crypt-create() {
     --volume-type=normal \
     --encryption=AES \
     --hash=SHA-512 \
-    --filesystem=exFAT \
+    --filesystem=FAT \
     --pim=0 \
     --keyfiles="" \
     --random-source=/dev/urandom
@@ -79,6 +104,20 @@ crypt-replace() {
   rm -- "$1" && crypt-create "$1" "$size"
 }
 
+# _crypt_label_if_empty <mount-point> <name>   give an unlabeled FAT volume a
+# name so it shows as <name> instead of "NO NAME". macOS only, best-effort:
+# VeraCrypt's FAT formatter leaves the label blank. FAT labels are uppercase,
+# <=11 chars.
+_crypt_label_if_empty() {
+  is_mac || return 0
+  local mp=$1 cur label
+  cur=$(diskutil info "$mp" 2>/dev/null | awk -F: '/Volume Name/{gsub(/^ +/,"",$2);print $2}')
+  [[ -z $cur || $cur == "NO NAME" ]] || return 0
+  label=$(echo "$2" | tr 'a-z' 'A-Z' | tr -cd 'A-Z0-9_-' | cut -c1-11)
+  [[ -n $label ]] || return 0
+  diskutil rename "$mp" "$label" >/dev/null 2>&1
+}
+
 # crypt-mount <path>   mounts vault.hc at /Volumes/vault
 crypt-mount() {
   [[ $# -eq 1 ]] || error "Usage: crypt-mount <path>" || return
@@ -86,21 +125,32 @@ crypt-mount() {
   local base=$(basename -- "$1")
   local name=${base%.*}
   local mount_point="$(_crypt_mount_root)/$name"
-  _crypt_bin --mount "$1" "$mount_point" \
-    --pim=0 \
-    --keyfiles="" \
-    --protect-hidden=no \
-  && echo "Mounted $1 at $mount_point"
+  _crypt_bin --mount "$1" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no
+  if _crypt_is_mounted "$mount_point"; then
+    _crypt_label_if_empty "$mount_point" "$name"
+    echo "Mounted $1 at $mount_point"
+  else
+    error "crypt-mount: failed to mount $1"
+  fi
 }
 
 # crypt-umount <path>   accepts the container file or its mount point
 crypt-umount() {
   [[ $# -eq 1 ]] || error "Usage: crypt-umount <path>" || return
-  _crypt_bin --dismount "$1"
+  local mp=$1 b
+  [[ -f $1 ]] && b=$(basename -- "$1") && mp="$(_crypt_mount_root)/${b%.*}"
+  _crypt_dismount "$1" "$mp" || error "crypt-umount: failed to dismount $1" || return
+  echo "Dismounted $1"
 }
 
 crypt-umount-all() {
-  _crypt_bin --dismount
+  local i
+  for i in 1 2 3; do
+    _crypt_bin --dismount >/dev/null 2>&1
+    [[ $(_crypt_list_count) -eq 0 ]] && return 0
+    sleep 1
+  done
+  error "crypt-umount-all: some volumes still mounted"
 }
 
 crypt-list() {
@@ -245,7 +295,8 @@ _crypt_attached_mount_mac() {
   dev=$(hdiutil attach -nomount -imagekey diskimage-class=CRawDiskImage \
     -section "$(( coff / 512 )),$(( csize / 512 ))" "$file" | awk 'NR==1{print $1}') \
     || error "crypt-attached-mount: hdiutil could not map $file" || return
-  if _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no; then
+  _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no
+  if _crypt_is_mounted "$mount_point"; then
     echo "Mounted attached container from $file at $mount_point (device $dev)"
   else
     hdiutil detach "$dev" >/dev/null 2>&1
@@ -258,7 +309,8 @@ _crypt_attached_mount_linux() {
   local dev
   dev=$(sudo losetup --find --show --offset "$coff" --sizelimit "$csize" "$file") \
     || error "crypt-attached-mount: losetup could not map $file" || return
-  if _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no; then
+  _crypt_bin --mount "$dev" "$mount_point" --pim=0 --keyfiles="" --protect-hidden=no
+  if _crypt_is_mounted "$mount_point"; then
     echo "Mounted attached container from $file at $mount_point (device $dev)"
   else
     sudo losetup -d "$dev" >/dev/null 2>&1
@@ -298,7 +350,8 @@ _crypt_attached_devs_mac() {
 
 _crypt_attached_umount_mac() {
   local file=$1 mount_point=$2
-  _crypt_bin --dismount "$mount_point" 2>/dev/null
+  _crypt_dismount "$mount_point" "$mount_point" \
+    || error "crypt-attached-umount: could not dismount $mount_point" || return
   local devs dev; devs=$(_crypt_attached_devs_mac "$file")
   [[ -n $devs ]] || error "crypt-attached-umount: no attached device for $file" || return
   for dev in $devs; do
@@ -310,7 +363,8 @@ _crypt_attached_umount_mac() {
 
 _crypt_attached_umount_linux() {
   local file=$1 mount_point=$2
-  _crypt_bin --dismount "$mount_point" 2>/dev/null
+  _crypt_dismount "$mount_point" "$mount_point" \
+    || error "crypt-attached-umount: could not dismount $mount_point" || return
   local devs dev; devs=$(sudo losetup -j "$file" | cut -d: -f1)
   [[ -n $devs ]] || error "crypt-attached-umount: no loop device for $file" || return
   for dev in $devs; do
