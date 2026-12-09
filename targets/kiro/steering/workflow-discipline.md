@@ -13,6 +13,10 @@ workflow's structure.
 - Complete all sub-steps in a step before moving to the
   next
 - Do not start ad-hoc work that isn't in the workflow
+- Prompts to sub-agents after a human gate carry only what
+  the user approved at that gate. A suggestion the user
+  did not confirm (e.g. dropping a trigger the accepted
+  design kept) goes back to the user, not into the prompt
 
 ## Never push with failing tests
 
