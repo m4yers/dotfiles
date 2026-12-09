@@ -3,10 +3,7 @@ parse/serialize, scope checks.
 
 The only functional difference from a plain filesystem write is:
 
-- The zettel dir is blocked unless the caller passes
-  ``allow_zettel=True`` (``vault write --zettel``), which the
-  orchestrator does only when the user named a zettel. Source
-  binaries and ``*.assets/`` subtrees are always blocked.
+- Source binaries and ``*.assets/`` subtrees are always blocked.
 - ``list_md`` raises on an unknown folder instead of returning ``[]``.
 - New helper ``read`` returns ``{frontmatter, body}`` for
   ``notes.read``.
@@ -22,7 +19,6 @@ from vault.config import (
     BINARY_SUFFIXES,
     VAULT_ROOT,
     WRITABLE_PREFIXES,
-    ZETTEL_DIR,
 )
 
 
@@ -43,17 +39,15 @@ def rel_path(abs_p: Path) -> str:
     return str(abs_p.relative_to(VAULT_ROOT))
 
 
-def _is_writable(vault_path: str, allow_zettel: bool = False) -> bool:
+def _is_writable(vault_path: str) -> bool:
     """True if the agent is allowed to write this path. Private —
     callers go through ``require_writable``.
 
     Checks run on the normalised vault-relative path
     (``rel_path(abs_path(vault_path))``) so ``..`` segments cannot
     sidestep the prefix rules, and suffixes compare case-
-    insensitively. The zettel folder is writable only with
-    ``allow_zettel=True`` (``vault write --zettel``, passed when the
-    user named a zettel in the request). Source binaries and
-    ``*.assets/`` subtrees are immutable regardless of caller.
+    insensitively. Source binaries and ``*.assets/`` subtrees are
+    immutable regardless of caller.
     """
     norm = rel_path(abs_path(vault_path))
     lower = norm.lower()
@@ -68,17 +62,13 @@ def _is_writable(vault_path: str, allow_zettel: bool = False) -> bool:
     if ".assets/" in lower or lower.endswith(".assets"):
         return False
 
-    # Zettels are writable only behind the explicit --zettel flag.
-    if norm.startswith(ZETTEL_DIR + "/") or norm == ZETTEL_DIR:
-        return allow_zettel
-
     return any(norm.startswith(pre + "/") or norm == pre
                  for pre in WRITABLE_PREFIXES)
 
 
-def require_writable(vault_path: str, allow_zettel: bool = False):
+def require_writable(vault_path: str):
     """Raise ``PermissionError`` if the agent may not write here."""
-    if not _is_writable(vault_path, allow_zettel=allow_zettel):
+    if not _is_writable(vault_path):
         raise PermissionError(
             f"path not writable by vault: {vault_path}")
 
@@ -136,10 +126,9 @@ def serialize(frontmatter: dict, body: str) -> str:
 # ── page-level CRUD ─────────────────────────────────────
 
 
-def save(vault_path: str, frontmatter: dict, body: str,
-         allow_zettel: bool = False):
+def save(vault_path: str, frontmatter: dict, body: str):
     """Write a page to disk. Enforces write policy."""
-    require_writable(vault_path, allow_zettel=allow_zettel)
+    require_writable(vault_path)
     p = abs_path(vault_path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(serialize(frontmatter, body), encoding="utf-8")

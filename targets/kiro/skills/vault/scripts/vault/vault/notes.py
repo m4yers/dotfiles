@@ -60,7 +60,7 @@ def _unified_diff(a: str, b: str, path: str) -> str:
 
 
 def write(vault_path: str, frontmatter: dict, body: str,
-           dry_run: bool = False, allow_zettel: bool = False) -> dict:
+           dry_run: bool = False) -> dict:
     """Create or modify a page.
 
     ``dry_run=True`` returns the diff without touching disk — the
@@ -70,10 +70,8 @@ def write(vault_path: str, frontmatter: dict, body: str,
     block captured by ``diff_fm`` against the frontmatter just
     written, so ``changed: true`` means the on-disk frontmatter
     differs from what was written (an unintended rewrite).
-
-    ``20 ZETTELKASTEN/`` is writable only with ``allow_zettel=True``.
     """
-    require_writable(vault_path, allow_zettel=allow_zettel)
+    require_writable(vault_path)
 
     p = abs_path(vault_path)
     exists = p.exists()
@@ -95,7 +93,7 @@ def write(vault_path: str, frontmatter: dict, body: str,
             "diff":    diff,
         }
 
-    save(vault_path, frontmatter, body, allow_zettel=allow_zettel)
+    save(vault_path, frontmatter, body)
 
     return {
         "op":      op,

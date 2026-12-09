@@ -116,17 +116,8 @@ def cli_write(
     dry_run: Annotated[bool, typer.Option(
         "--dry-run",
         help="Return the diff without writing.")] = False,
-    zettel: Annotated[bool, typer.Option(
-        "--zettel",
-        help="Allow writing under 20 ZETTELKASTEN/. Pass only when "
-             "the user named a zettel in the request.")] = False,
 ) -> None:
-    """Create or modify a note. ``--dry-run`` returns the preview.
-
-    ``20 ZETTELKASTEN/`` is blocked unless ``--zettel`` is passed;
-    the orchestrator passes it only when the user named a zettel
-    in the request.
-    """
+    """Create or modify a note. ``--dry-run`` returns the preview."""
     fm = _load_frontmatter_arg(frontmatter)
     if body_file == "-":
         body = sys.stdin.read()
@@ -143,7 +134,6 @@ def cli_write(
         result = notes_mod.write(
             vault_path, fm, body,
             dry_run=dry_run,
-            allow_zettel=zettel,
         )
     except PermissionError as e:
         fail(f"not writable: {e}")

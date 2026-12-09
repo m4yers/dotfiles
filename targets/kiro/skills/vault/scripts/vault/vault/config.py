@@ -37,11 +37,6 @@ PROJECTS_DIR  = "30 PROJECTS"
 
 
 # Vault scope — what the agent may create / modify directly.
-#
-# Zettel-dir is intentionally NOT in WRITABLE_PREFIXES; the vault
-# shim admits it only when ``vault write --zettel`` is passed, which
-# the orchestrator does when the user explicitly named a zettel
-# (see ``_is_writable`` in pages.py).
 WRITABLE_PREFIXES = (
     f"{SOURCES_DIR}/Papers",
     f"{SOURCES_DIR}/Books",
@@ -51,6 +46,7 @@ WRITABLE_PREFIXES = (
     KEYWORDS_DIR,
     PEOPLE_DIR,
     MODELS_DIR,
+    ZETTEL_DIR,
     SYNTHESIS_DIR,
     PROJECTS_DIR,
 )

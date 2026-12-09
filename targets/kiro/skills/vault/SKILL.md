@@ -45,10 +45,10 @@ These hold whatever path the flow takes.
 1. The vault's authoritative rules live in `~/Obsidian/MahVault/AGENTS.md` and
    in the `AGENTS.md` of each top-level folder: format rules, operations with
    their Jinja templates, and safety invariants (immutable source binaries,
-   zettel procedural gate, Obsidian frontmatter rewrites, attachment layout, no
-   scratch files). The agent MUST read the root `AGENTS.md` plus the
-   `AGENTS.md` of every touched folder before any create / modify / delete,
-   because the skill does not duplicate those rules — Step 2 loads them.
+   Obsidian frontmatter rewrites, attachment layout, no scratch files). The
+   agent MUST read the root `AGENTS.md` plus the `AGENTS.md` of every touched
+   folder before any create / modify / delete, because the skill does not
+   duplicate those rules — Step 2 loads them.
 2. Every create, modify, move, rename, or delete MUST be previewed first
    (Step 4) and run only after an explicit user directive, because vault writes
    overwrite notes the user curates by hand. Questions without an imperative
@@ -185,8 +185,7 @@ $VLT_TILING activity set "vault(<request-summary>): Write notes"
    ```
    Pass is `cmp` exit 0. On mismatch the note changed since the preview:
    announce it and re-enter Step 4 for that note.
-2. Write the note. Pass `--zettel` only when the user named a zettel in the
-   request; without it, writes under `20 ZETTELKASTEN/` are refused:
+2. Write the note:
    ```bash
    $VAULT vault write <vault-path> --frontmatter <json> --body-file <body-file>
    ```
