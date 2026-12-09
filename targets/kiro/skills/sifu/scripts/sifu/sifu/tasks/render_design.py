@@ -127,6 +127,9 @@ def _render(design: dict) -> str:
                 ref = (first.get("ref") or "").strip()
                 head += f"..`{last}` (x{len(group)}, ref `{ref}`)"
             kind = (first.get("kind") or "").strip()
+            graph = (first.get("graph") or "").strip()
+            if graph:
+                kind += f" `{graph}`"
             deps = ", ".join(d for d in (first.get("depends_on") or [])
                              if d)
             deps_part = f" · deps: {deps}" if deps else ""

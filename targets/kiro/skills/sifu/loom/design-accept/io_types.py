@@ -1,11 +1,11 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class DesignAcceptInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     design: dict
     decision: str
     revise_reason: str
@@ -28,7 +28,7 @@ class DesignAcceptInput:
 
 @dataclass
 class DesignAcceptOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     design: dict
     decision: str
     revise_reason: str

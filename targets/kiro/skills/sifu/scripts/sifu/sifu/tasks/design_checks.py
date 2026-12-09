@@ -11,7 +11,9 @@ Checks:
   except the loomv2 entry/exit names ``ingest-input`` /
   ``publish-output``;
 - every task id (or its ``ref``) is backed by a ``files[]`` entry
-  ``loom*/<folder>/``.
+  ``loom*/<folder>/``;
+- a ``kind: subgraph`` task sets ``graph`` and no ``ref``, and needs
+  no folder: it embeds another graph. Other kinds set no ``graph``.
 """
 from __future__ import annotations
 
@@ -40,6 +42,16 @@ def run(design: dict) -> dict:
         if tid not in ("ingest-input", "publish-output") and \
                 not _DOMAIN_KEBAB.match(tid):
             errors.append(f"task id '{tid}' is not domain-prefixed kebab")
+        graph = (t.get("graph") or "").strip()
+        if (t.get("kind") or "").strip() == "subgraph":
+            if not graph:
+                errors.append(f"subgraph task '{tid}' has no `graph` path")
+            if (t.get("ref") or "").strip():
+                errors.append(f"subgraph task '{tid}' must not set `ref`")
+            continue
+        if graph:
+            errors.append(
+                f"task '{tid}' sets `graph` but is not kind subgraph")
         folder = (t.get("ref") or "").strip() or tid
         # The design may list subgraph tasks under a display prefix
         # (e.g. `audit-ingest-input` for `loom-audit/ingest-input`).

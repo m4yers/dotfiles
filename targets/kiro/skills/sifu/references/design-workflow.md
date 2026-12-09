@@ -16,7 +16,11 @@ What `design-author` populates for a `workflow` skill. Rules live in
   produces, the one decision it makes). Set `ref` on every instance of a
   shared folder and describe only the first; later instances read
   "Instance N of <first-id>". Set `when` for gated tasks and `latch` on
-  loop latches (`header`, `fuel`, `while`).
+  loop latches (`header`, `fuel`, `while`). To reuse a whole graph,
+  another skill's or a `loom-<sub>/` root in this skill, add one `kind:
+  subgraph` task with `graph` set to the graph file relative to the
+  parent graph (`../../<skill>/loom/graph.yaml`); it has no task folder
+  and no `ref`, and it reads the child's `publish-output` fields.
 - `cli_surface` — subcommands of any packaged tool shim; empty when tool
   bodies are plain `tool.py`.
 - `rationale` — at most ~5 bullets: DAG shape, fan-out, subgraph reuse,

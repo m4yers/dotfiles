@@ -86,6 +86,22 @@ properties:
           - agent
           - human
           - tool
+          - subgraph
+        graph:
+          type: string
+          description: 'Required for kind subgraph, forbidden otherwise. Path
+
+            to the embedded graph file, relative to the parent
+
+            graph file (e.g. ../../project-overview/loom/graph-m.yaml
+
+            for another skill, ../loom-audit/graph.yaml for a
+
+            subgraph root in this skill). A subgraph task has no
+
+            task folder and no ref.
+
+            '
         description:
           type: string
           description: 'What the task does, in 1-2 sentences at the logical

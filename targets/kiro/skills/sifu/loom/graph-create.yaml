@@ -46,7 +46,7 @@ tasks:
     description: ${task:gather-create:description}
 - id: design-author
   kind: agent
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - gather-create
@@ -63,14 +63,14 @@ tasks:
     revise_reason: ${task:design-accept@prev:revise_reason}
 - id: design-render
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - design-author
   input:
     design: ${task:design-author:design}
 - id: design-checks
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - design-author
   input:
@@ -85,7 +85,7 @@ tasks:
     report_path: ${task:design-render:report_path}
 - id: design-accept
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - design-author
   - design-review
@@ -95,7 +95,7 @@ tasks:
     revise_reason: ${task:design-review:revise_reason}
 - id: skill-materialize
   kind: agent
-  version: 1
+  version: 2
   depends_on_all:
   - design-accept
   - check-location

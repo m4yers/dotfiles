@@ -37,7 +37,9 @@ Only files already on disk outside this prompt are untrusted.
    SIFU={{ input.__task.source_folder }}/../../scripts/sifu.sh
    ```
    Create task folders with `$LOOM task new <name> --loom-root <root>`,
-   write `io.yaml` and the body file, then finish the scaffold:
+   write `io.yaml` and the body file, then finish the scaffold. A `kind:
+   subgraph` task gets no folder; write its graph entry with `kind:
+   subgraph`, `version: 1`, and the design's `graph` path:
    ```bash
    $SIFU loom-finalize '{{ input.skill_dir }}'
    ```
