@@ -1,0 +1,41 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    guideline_id:
+      type: string
+      enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11]
+    workspace_abs: {type: string}
+    surface_path: {type: string}
+    languages: {type: array}
+    top_dirs: {type: array}
+    entrypoints: {type: array}
+    dependencies: {type: array}
+    build_system: {type: string}
+    test_system: {type: string}
+    fallback_build_cmd: {type: string}
+    fallback_test_cmd: {type: string}
+    domains: {type: array}
+    summaries_store: {type: string}
+    summaries_usage: {type: string}
+    __loom: {}
+    __task: {}
+  required: [guideline_id, workspace_abs, surface_path, languages, top_dirs, entrypoints, dependencies, build_system, test_system, fallback_build_cmd, fallback_test_cmd, domains, summaries_store, summaries_usage, __loom, __task]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    guideline_id:
+      type: string
+      enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11]
+    adherence:
+      type: integer
+      minimum: 0
+      maximum: 3
+    summary: {type: string}
+    findings:
+      type: array
+      items:
+        $ref: ../../schemas/finding.yaml
+  required: [guideline_id, adherence, summary, findings]

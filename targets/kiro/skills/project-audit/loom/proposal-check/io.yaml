@@ -1,0 +1,27 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    audit_dir: {type: string}
+    surface_path: {type: string}
+    findings_path: {type: string}
+    proposal:
+      $ref: ../../schemas/proposal.yaml
+  required: [workspace_abs, audit_dir, surface_path, findings_path, proposal]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    patch_path:
+      type: string
+      description: Absolute `<audit_dir>/agents-md.patch`, unified diff of existing vs proposed files.
+    files_changed: {type: integer}
+    lines_added: {type: integer}
+    lines_removed: {type: integer}
+    issues:
+      type: array
+      items: {type: string}
+      description: Failed checks, one line each; [] when clean.
+  required: [patch_path, files_changed, lines_added, lines_removed, issues]

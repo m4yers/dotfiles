@@ -1,0 +1,84 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    audit_dir: {type: string}
+  required: [workspace_abs, audit_dir]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    surface_path:
+      type: string
+      description: Absolute `<audit_dir>/surface.json`; holds these fields plus per-rule and per-marker detail.
+    instruction_files:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, lines, rule_count]
+        properties:
+          path: {type: string}
+          lines: {type: integer}
+          rule_count: {type: integer}
+    lint_configs:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, tool]
+        properties:
+          path: {type: string}
+          tool: {type: string}
+    dep_rule_configs:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, tool]
+        properties:
+          path: {type: string}
+          tool: {type: string}
+    ci_files:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, commands]
+        properties:
+          path: {type: string}
+          commands:
+            type: array
+            items: {type: string}
+    verification_tools:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [tool, source]
+        properties:
+          tool: {type: string}
+          source: {type: string}
+    cli_entrypoints:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [name, source]
+        properties:
+          name: {type: string}
+          source: {type: string}
+    feature_map_paths:
+      type: array
+      items: {type: string}
+    comment_stats:
+      type: object
+      additionalProperties: false
+      required: [code_lines, comment_lines, workaround_markers]
+      properties:
+        code_lines: {type: integer}
+        comment_lines: {type: integer}
+        workaround_markers: {type: integer}
+  required: [surface_path, instruction_files, lint_configs, dep_rule_configs, ci_files, verification_tools, cli_entrypoints, feature_map_paths, comment_stats]

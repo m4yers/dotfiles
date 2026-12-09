@@ -1,0 +1,26 @@
+# Review the project audit
+
+- Report: `{{ input.report_path }}`
+- AGENTS.md patch: `{{ input.patch_path }}`
+- Live findings: {{ input.finding_count }}
+{% if input.issues %}
+- proposal-check issues ({{ input.issues | length }}):
+{% for issue in input.issues %}
+  - {{ issue }}
+{% endfor %}
+{% else %}
+- proposal-check: clean
+{% endif %}
+
+Nothing is applied to the workspace either way. Answer:
+
+- `accept` — the proposal round is final.
+- `revise` — with a note: proposal changes, or finding ids to dismiss.
+
+```bash
+LOOM={{ input.__loom.runtime }}
+WD={{ input.__loom.workdir }}
+$LOOM output init "$WD" --task '{{ input.__task.id }}'
+$LOOM output add  "$WD" --task '{{ input.__task.id }}' \
+    --set verdict=<accept|revise> --set note='<user note, or empty>'
+```

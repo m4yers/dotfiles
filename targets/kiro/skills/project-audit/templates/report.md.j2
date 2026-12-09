@@ -1,0 +1,97 @@
+{#- project-audit report. Rendered by loom/report-render/tool.py.
+    Variables: workspace_abs, head, languages, build_system, test_system,
+    surface_counts, comment_stats, by_guideline, groups[{kind, findings}],
+    prose_only, dismissed, proposals, patch_path, issues,
+    dropped_citations, empty_auditors. -#}
+# Project audit: `{{ workspace_abs }}`
+
+- HEAD: `{{ head or "(not a git repository)" }}`
+- Build / test: `{{ build_system or "unknown" }}` / `{{ test_system or "unknown" }}`
+- Languages: {% for l in languages[:5] %}{{ l.language if l is mapping and l.language is defined else l }}{% if not loop.last %}, {% endif %}{% endfor %}
+
+- Surface: {{ surface_counts.instruction_files }} instruction files, {{ surface_counts.lint_configs }} lint configs, {{ surface_counts.dep_rule_configs }} dependency-rule configs, {{ surface_counts.ci_files }} CI files, {{ surface_counts.verification_tools }} verification tools, {{ surface_counts.cli_entrypoints }} CLI entrypoints, {{ surface_counts.feature_map_paths }} feature-map candidates
+- Comments: {{ comment_stats.comment_lines }} comment / {{ comment_stats.code_lines }} code lines, {{ comment_stats.workaround_markers }} workaround markers
+
+## Scoreboard
+
+| Guideline | Adherence (0-3) | Findings |
+|-----------|-----------------|----------|
+{% for g in by_guideline -%}
+| {{ g.guideline_id }} | {{ g.adherence }} | {{ g.count }} |
+{% endfor %}
+
+## Findings by fix
+
+{% for group in groups %}
+### {{ group.kind }}
+
+{% for f in group.findings %}
+#### {{ f.id }} — {{ f.title }} ({{ f.severity }})
+
+- Guidelines: {{ f.guideline_ids | join(", ") }}
+- Evidence: {% for e in f.evidence %}`{{ e }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+- Problem: {{ f.problem }}
+- Change: {{ f.fix.change }}
+- Enforced by: {{ ("`" ~ f.fix.enforced_by ~ "`") if f.fix.enforced_by else "(no check named)" }}
+{% if f.fix.cleanup %}
+- Cleanup: {% for c in f.fix.cleanup %}`{{ c }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endif %}
+{% if f.prose.text %}
+- AGENTS.md (`{{ f.prose.scope or "." }}`): {{ f.prose.text }} — no check because {{ f.prose.no_check_reason }}
+{% endif %}
+
+{% endfor %}
+{% else %}
+No check-backed findings.
+{% endfor %}
+
+## Prose-only findings
+
+{% for f in prose_only %}
+- **{{ f.id }}** {{ f.title }} ({{ f.severity }}) at `{{ f.prose.scope or "." }}`: {{ f.prose.text }} — no check because {{ f.prose.no_check_reason }}. Evidence: {% for e in f.evidence %}`{{ e }}`{% if not loop.last %}, {% endif %}{% endfor %}
+
+{% else %}
+None.
+{% endfor %}
+
+## AGENTS.md proposal
+
+Patch: `{{ patch_path }}`
+
+| Target | Action | Kept | Dropped | Pointers |
+|--------|--------|------|---------|----------|
+{% for p in proposals -%}
+| `{{ p.target_path }}` | {{ p.action }} | {{ p.kept_rules | length }} | {{ p.dropped_rules | length }} | {{ p.pointers | length }} |
+{% endfor %}
+
+{% if issues %}
+### proposal-check issues
+
+{% for i in issues %}
+- {{ i }}
+{% endfor %}
+{% endif %}
+{% if dismissed %}
+## Dismissed findings
+
+{% for f in dismissed %}
+- {{ f.id }} — {{ f.title }}
+{% endfor %}
+{% endif %}
+
+## Dropped citations and empty auditors
+
+{% for d in dropped_citations %}
+- {{ d.finding_id }}: `{{ d.evidence }}` does not resolve to a workspace file and line
+{% else %}
+- No dropped citations.
+{% endfor %}
+{% if empty_auditors %}
+- Empty auditors: {{ empty_auditors | join(", ") }}
+{% endif %}
+
+---
+
+Nothing was applied to the workspace. Proposed files live next to this report under `proposed/`.

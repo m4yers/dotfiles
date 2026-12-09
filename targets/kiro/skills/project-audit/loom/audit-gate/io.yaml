@@ -1,0 +1,25 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    report_path: {type: string}
+    patch_path: {type: string}
+    finding_count: {type: integer}
+    issues:
+      type: array
+      items: {type: string}
+    __loom: {}
+    __task: {}
+  required: [report_path, patch_path, finding_count, issues, __loom, __task]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    verdict:
+      type: string
+      enum: [accept, revise]
+    note:
+      type: string
+      description: User's revise instructions or dismissals; "" when none.
+  required: [verdict, note]

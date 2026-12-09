@@ -1,0 +1,48 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace:
+      type: string
+      minLength: 1
+      description: Path to the repository to audit; canonicalised here.
+    cache_mode:
+      type: string
+      enum: [read-write, read-only, write-only, bypass]
+      description: Workspace-intelligence cache mode passed to project-overview.
+    build_system_override:
+      type: string
+      description: Build-system family override; "" when unset.
+    test_system_override:
+      type: string
+      description: Test-system family override; "" when unset.
+    __loom: {}
+  required: [workspace, cache_mode, build_system_override, test_system_override]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs:
+      type: string
+      description: Path.resolve(strict=True) of the workspace.
+    description:
+      type: string
+      minLength: 1
+      description: Fixed overview description, `project-audit of <basename>`.
+    audit_dir:
+      type: string
+      description: Absolute `<workdir>/audit`, where every audit artefact is written.
+    workspace_fingerprint:
+      type: string
+      description: sha256 from scripts/workspace_fingerprint.py, compared again by publish-output.
+    is_git:
+      type: boolean
+    build_system_override:
+      type: string
+    test_system_override:
+      type: string
+    cache_mode:
+      type: string
+      enum: [read-write, read-only, write-only, bypass]
+  required: [workspace_abs, description, audit_dir, workspace_fingerprint, is_git, build_system_override, test_system_override, cache_mode]

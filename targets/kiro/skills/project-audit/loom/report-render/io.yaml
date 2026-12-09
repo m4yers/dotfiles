@@ -1,0 +1,44 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    audit_dir: {type: string}
+    findings_path: {type: string}
+    surface_path:
+      type: string
+      description: surface.json; the report shows its per-category counts.
+    by_guideline: {type: array}
+    dropped_citations: {type: array}
+    empty_auditors: {type: array}
+    proposal:
+      $ref: ../../schemas/proposal.yaml
+    patch_path: {type: string}
+    issues:
+      type: array
+      items: {type: string}
+    comment_stats:
+      type: object
+      additionalProperties: false
+      required: [code_lines, comment_lines, workaround_markers]
+      properties:
+        code_lines: {type: integer}
+        comment_lines: {type: integer}
+        workaround_markers: {type: integer}
+      description: scan-agent-surface comment_stats output, passed to the template unchanged.
+    languages: {type: array}
+    build_system: {type: string}
+    test_system: {type: string}
+  required: [workspace_abs, audit_dir, findings_path, surface_path, by_guideline, dropped_citations, empty_auditors, proposal, patch_path, issues, comment_stats, languages, build_system, test_system]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    report_path:
+      type: string
+      description: Absolute `<audit_dir>/report.md`.
+    finding_count:
+      type: integer
+      description: Findings in findings.json minus the dismissed ones.
+  required: [report_path, finding_count]

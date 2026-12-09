@@ -1,0 +1,402 @@
+# ============================================================
+# project-audit: ingest -> project-overview (subgraph, m scale) and
+# surface scan in parallel -> 11 audit-guideline instances (ref) ->
+# findings-merge -> revise loop (proposal-draft header, gate-latch
+# latch, fuel 3) -> publish-output (suggest-only guard). Validate:
+#   $LOOM validate <skill-root> --graph <abs>/loom/graph.yaml
+# ============================================================
+tasks:
+- id: ingest-input
+  kind: tool
+  version: 1
+- id: workspace-overview
+  kind: subgraph
+  version: 1
+  graph: ../../project-overview/loom/graph-m.yaml
+  depends_on_all:
+  - ingest-input
+  input:
+    description: ${task:ingest-input:description}
+    workspace: ${task:ingest-input:workspace_abs}
+    build_system_override: ${task:ingest-input:build_system_override}
+    test_system_override: ${task:ingest-input:test_system_override}
+    cache_mode: ${task:ingest-input:cache_mode}
+- id: scan-agent-surface
+  kind: tool
+  version: 1
+  depends_on_all:
+  - ingest-input
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    audit_dir: ${task:ingest-input:audit_dir}
+- id: audit-guideline-g01
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G01
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g02
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G02
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g03
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G03
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g04
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G04
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g05
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G05
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g06
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G06
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g07
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G07
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g08
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G08
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g09
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G09
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g10
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G10
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g11
+  kind: agent
+  version: 1
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G11
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: findings-merge
+  kind: tool
+  version: 1
+  depends_on_all:
+  - ingest-input
+  - audit-guideline-g01
+  - audit-guideline-g02
+  - audit-guideline-g03
+  - audit-guideline-g04
+  - audit-guideline-g05
+  - audit-guideline-g06
+  - audit-guideline-g07
+  - audit-guideline-g08
+  - audit-guideline-g09
+  - audit-guideline-g10
+  - audit-guideline-g11
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    audit_dir: ${task:ingest-input:audit_dir}
+    report_g01: ${task:audit-guideline-g01}
+    report_g02: ${task:audit-guideline-g02}
+    report_g03: ${task:audit-guideline-g03}
+    report_g04: ${task:audit-guideline-g04}
+    report_g05: ${task:audit-guideline-g05}
+    report_g06: ${task:audit-guideline-g06}
+    report_g07: ${task:audit-guideline-g07}
+    report_g08: ${task:audit-guideline-g08}
+    report_g09: ${task:audit-guideline-g09}
+    report_g10: ${task:audit-guideline-g10}
+    report_g11: ${task:audit-guideline-g11}
+- id: proposal-draft
+  kind: agent
+  version: 1
+  depends_on_all:
+  - ingest-input
+  - findings-merge
+  - scan-agent-surface
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    audit_dir: ${task:ingest-input:audit_dir}
+    findings_path: ${task:findings-merge:findings_path}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    instruction_files: ${task:scan-agent-surface:instruction_files}
+    prior_gate: ${task:gate-latch@prev}
+    prior_check: ${task:proposal-check@prev}
+- id: proposal-check
+  kind: tool
+  version: 1
+  depends_on_all:
+  - proposal-draft
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    audit_dir: ${task:ingest-input:audit_dir}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    findings_path: ${task:findings-merge:findings_path}
+    proposal: ${task:proposal-draft}
+- id: report-render
+  kind: tool
+  version: 1
+  depends_on_all:
+  - proposal-check
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    audit_dir: ${task:ingest-input:audit_dir}
+    findings_path: ${task:findings-merge:findings_path}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    by_guideline: ${task:findings-merge:by_guideline}
+    dropped_citations: ${task:findings-merge:dropped_citations}
+    empty_auditors: ${task:findings-merge:empty_auditors}
+    proposal: ${task:proposal-draft}
+    patch_path: ${task:proposal-check:patch_path}
+    issues: ${task:proposal-check:issues}
+    comment_stats: ${task:scan-agent-surface:comment_stats}
+    languages: ${task:workspace-overview:languages}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+- id: audit-gate
+  kind: human
+  version: 1
+  depends_on_all:
+  - report-render
+  input:
+    report_path: ${task:report-render:report_path}
+    patch_path: ${task:proposal-check:patch_path}
+    finding_count: ${task:report-render:finding_count}
+    issues: ${task:proposal-check:issues}
+- id: gate-latch
+  kind: tool
+  version: 1
+  depends_on_all:
+  - audit-gate
+  input:
+    verdict: ${task:audit-gate:verdict}
+    note: ${task:audit-gate:note}
+    report_path: ${task:report-render:report_path}
+    patch_path: ${task:proposal-check:patch_path}
+    audit_dir: ${task:ingest-input:audit_dir}
+    finding_count: ${task:report-render:finding_count}
+- id: publish-output
+  kind: tool
+  version: 1
+  depends_on_all:
+  - gate-latch
+  - ingest-input
+  input:
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    workspace_fingerprint: ${task:ingest-input:workspace_fingerprint}
+    verdict: ${task:gate-latch:verdict}
+    note: ${task:gate-latch:note}
+    report_path: ${task:gate-latch:report_path}
+    patch_path: ${task:gate-latch:patch_path}
+    proposed_dir: ${task:gate-latch:proposed_dir}
+    finding_count: ${task:gate-latch:finding_count}
+latches:
+- task: gate-latch
+  header: proposal-draft
+  fuel: 3
+  while_: ${task:gate-latch:verdict} == 'revise'

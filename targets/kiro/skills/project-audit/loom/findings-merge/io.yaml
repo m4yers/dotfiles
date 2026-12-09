@@ -1,0 +1,180 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    audit_dir: {type: string}
+    report_g01:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g02:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g03:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g04:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g05:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g06:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g07:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g08:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g09:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g10:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g11:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    findings_path:
+      type: string
+      description: 'Absolute `<audit_dir>/findings.json`, shaped `{"findings": [finding...]}` in fix-ladder order.'
+    total: {type: integer}
+    by_severity:
+      type: object
+      additionalProperties: false
+      required: [high, medium, low]
+      properties:
+        high: {type: integer}
+        medium: {type: integer}
+        low: {type: integer}
+    by_guideline:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [guideline_id, adherence, count]
+        properties:
+          guideline_id: {type: string}
+          adherence: {type: integer}
+          count: {type: integer}
+    dropped_citations:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [finding_id, evidence]
+        properties:
+          finding_id: {type: string}
+          evidence: {type: string}
+    empty_auditors:
+      type: array
+      items: {type: string}
+      description: Guideline ids whose auditor returned neither a summary nor findings.
+  required: [findings_path, total, by_severity, by_guideline, dropped_citations, empty_auditors]

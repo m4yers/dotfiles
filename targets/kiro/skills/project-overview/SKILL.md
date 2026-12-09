@@ -1,7 +1,7 @@
 ---
 name: project-overview
 type: workflow
-description: Loomv2-driven workspace intelligence for any repository — code inventory, build/test-system detection, dependency map, symbol index, domain detection with reviewer roles, LLM file summaries, and a consolidated project brief, cached per workspace+commit. Use when the user says "project overview", "workspace intelligence", "analyze this repo", "analyze this workspace", "what is this project". Do NOT use for feature implementation — use project-feature instead.
+description: Loomv2-driven workspace intelligence for any repository — code inventory, build/test-system detection, dependency map, symbol index, domain detection with reviewer roles, LLM file summaries, and a consolidated project brief, cached per workspace+commit. Use when the user says "project overview", "workspace intelligence", "analyze this repo", "analyze this workspace", "what is this project". Do NOT use for feature implementation — use project-feature instead. Do NOT use for agent-readiness audits or AGENTS.md tightening — use project-audit instead.
 ---
 
 # Project Overview

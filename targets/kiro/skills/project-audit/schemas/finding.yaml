@@ -1,0 +1,64 @@
+# One audit finding. Emitted by every audit-guideline instance; checked,
+# merged, and ordered by findings-merge; read by proposal-draft and
+# report-render through findings.json.
+type: object
+additionalProperties: false
+required: [id, guideline_ids, title, severity, evidence, problem, fix, prose]
+properties:
+  id:
+    type: string
+    pattern: "^G(0[1-9]|1[01])-[0-9]+$"
+    description: Guideline id plus a per-auditor counter, e.g. G03-1.
+  guideline_ids:
+    type: array
+    minItems: 1
+    items:
+      type: string
+      pattern: "^G(0[1-9]|1[01])$"
+    description: Guidelines the finding violates; findings-merge unions them on dedupe.
+  title: {type: string, minLength: 1}
+  severity:
+    type: string
+    enum: [high, medium, low]
+  evidence:
+    type: array
+    minItems: 1
+    items:
+      type: string
+      pattern: "^[^:]+:\\d+(-\\d+)?$"
+    description: Workspace-relative `<path>:<line>` or `<path>:<start>-<end>`.
+  problem: {type: string, minLength: 1}
+  fix:
+    type: object
+    additionalProperties: false
+    required: [kind, change, enforced_by, cleanup]
+    properties:
+      kind:
+        type: string
+        enum: [code, api, lint, dependency-rule, test, cli, structure, comment-removal, verification, process]
+      change:
+        type: string
+        description: The smallest code, config, or structure change that enforces the guideline.
+      enforced_by:
+        type: string
+        description: Command or rule id that fails when the guideline is violated again; "" when none.
+      cleanup:
+        type: array
+        items:
+          type: string
+          pattern: "^[^:]+:\\d+(-\\d+)?$"
+        description: Existing violations to remove, as `<path>:<line>`.
+  prose:
+    type: object
+    additionalProperties: false
+    required: [scope, text, no_check_reason]
+    properties:
+      scope:
+        type: string
+        description: Workspace-relative directory whose AGENTS.md carries the text; "" when no prose.
+      text:
+        type: string
+        description: AGENTS.md rule text; "" when a check covers the guideline.
+      no_check_reason:
+        type: string
+        description: Why no check can enforce the rule; non-empty whenever text is non-empty.

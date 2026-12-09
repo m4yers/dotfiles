@@ -1,0 +1,38 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    workspace_fingerprint: {type: string}
+    verdict:
+      type: string
+      enum: [accept, revise]
+    note: {type: string}
+    report_path: {type: string}
+    patch_path: {type: string}
+    proposed_dir: {type: string}
+    finding_count: {type: integer}
+    __loom: {}
+  required: [workspace_abs, workspace_fingerprint, verdict, note, report_path, patch_path, proposed_dir, finding_count, __loom]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    report_path: {type: string}
+    patch_path: {type: string}
+    proposed_dir: {type: string}
+    verdict:
+      type: string
+      enum: [accept, revise]
+    finding_count: {type: integer}
+    rounds:
+      type: integer
+      description: Gate rounds run (gate-latch iterations).
+    gate_exhausted:
+      type: boolean
+      description: True when the verdict was still revise after the last round.
+    workspace_unchanged:
+      type: boolean
+      description: Always true on success; a changed workspace fails the task.
+  required: [report_path, patch_path, proposed_dir, verdict, finding_count, rounds, gate_exhausted, workspace_unchanged]
