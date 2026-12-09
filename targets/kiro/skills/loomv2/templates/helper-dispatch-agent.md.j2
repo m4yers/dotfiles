@@ -34,3 +34,8 @@ races the sub-agent, marks the task done on stale data, and the next
 Dispatch independent entries in parallel via the `subagent` `stages`
 array with no `depends_on`; complete them afterwards, one `complete`
 per returned result.
+
+Poll every dispatched entry until it completes; a completion notice
+can be lost. Re-check each pending `output_path` every 5 minutes; once
+it holds every `output.required` key, complete the task without
+waiting for the notice.

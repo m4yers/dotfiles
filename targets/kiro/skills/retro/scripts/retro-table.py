@@ -1,13 +1,29 @@
-#!/usr/bin/env python3
-"""Show, list, count, resolve, or delete pending retro items.
+#!/bin/sh
+# sh re-execs this file under uv (env -S is missing on older coreutils);
+# Python sees the next three lines as a string and ignores them.
+"""":
+exec uv run --quiet --script "$0" "$@"
+"""
+# /// script
+# requires-python = ">=3.8"
+# dependencies = ["rich>=13"]
+# ///
+DOC = """Show, list, count, resolve, or delete pending retro items.
 
-Items are sorted by severity, then area, then action, then file name. The
-number N shown in the dashboard is the 1-based position in that order;
---list, --path and --delete use the same numbering.
+Items are grouped by target: one group per (area, target), and an item with
+no target is a group of its own. Groups are ordered by their highest
+severity, then area, then target; items within a group by severity, action,
+then file name. The number N shown in the dashboard is the 1-based position
+in that order; --list and --path use the same numbering. --delete takes the
+stable item key (file stem) instead, so a stale number cannot delete the
+wrong item. Items whose target is the retro skill are flagged deferred,
+because the running flow does not edit itself.
 
 Modes (default: colored dashboard table):
   --list          JSON array on stdout, one object per item:
                     id        int   dashboard number N
+                    key       str   stable item key (file stem)
+                    group     int   dashboard group number G
                     path      str   absolute path of the JSON file
                     title     str
                     area      str   skill|steering|prompt ("unknown" if absent)
@@ -16,13 +32,31 @@ Modes (default: colored dashboard table):
                     target    str|null
                     detail    str|null
                     evidence  str|null
-  --count         number of valid pending items on stdout
+                    deferred  bool  target is the retro skill itself
+  --count         number of valid pending items on stdout; with
+                  --min-severity S, only items of severity S or higher; with
+                  --exclude-deferred, deferred items are not counted
   --path N        absolute path of item N on stdout
-  --delete N...   delete items N... (numbers resolved against one snapshot);
-                  prints "deleted: <path>: <title>" per file
+  --delete KEY... --decision D
+                  delete items by key and append one JSON line per item
+                  (decision, key, title, area, action, target) to
+                  decisions.jsonl in the folder; prints
+                  "deleted: <path>: <title>" per file; a deferred item is
+                  refused (exit 2) unless --force-deferred is given
+  --summary       print one line per decision from decisions.jsonl, e.g.
+                  "Applied: skill/update sifu (title; title)", then remove
+                  the log; prints "No decisions recorded." when empty; a
+                  malformed log line is reported as an error, skipped, and
+                  keeps the log and exits 1
+
+A missing default folder counts as an empty queue; a missing --dir given
+explicitly is an error.
 
 Unreadable or malformed files are reported as "error: <file>: <reason>" on
 stderr, skipped, and make the script exit 1 after the requested output.
+
+The dashboard, notices, --summary, "deleted:" and "error:" lines are drawn
+with rich; --list, --count and --path print plain values for parsing.
 """
 
 import argparse
@@ -31,20 +65,34 @@ import os
 import sys
 from pathlib import Path
 
-# ANSI escape codes
-RED = "\033[31m"
-YEL = "\033[33m"
-DIM = "\033[2m"
-BOLD = "\033[1m"
-RST = "\033[0m"
+from rich import box
+from rich.console import Console
+from rich.table import Table
+from rich.text import Text
+
+# Off a TTY rich defaults to 80 columns, which wraps titles in agent output.
+NON_TTY_WIDTH = 120
+out = Console(width=None if sys.stdout.isatty() else NON_TTY_WIDTH, highlight=False)
+err = Console(stderr=True, width=None if sys.stderr.isatty() else NON_TTY_WIDTH,
+              highlight=False)
+
+DECISIONS = ("applied", "skipped", "covered")
+DECISION_LOG = "decisions.jsonl"
+DEFAULT_DIR = Path.home() / ".kiro" / "retro" / "pending"
+SELF_TARGET = "retro"
 
 # Sort order: high first, medium second, low third; 9 = unknown severity sorts last
 SEVERITY_ORDER = {"high": 1, "medium": 2, "low": 3}
 SEVERITY_STYLE = {
-    "high": (RED, "●"),
-    "medium": (YEL, "◐"),
-    "low": (DIM, "○"),
+    "high": ("red", "●"),
+    "medium": ("yellow", "◐"),
+    "low": ("dim", "○"),
 }
+UNKNOWN_STYLE = ("", "?")
+
+
+def error(message):
+    err.print(Text(message, style="red"))
 
 
 def normalize_target(target):
@@ -69,6 +117,7 @@ def load_items(pending):
         try:
             d = json.loads(f.read_text())
             item = {
+                "key": f.stem,
                 "path": str(f.resolve()),
                 "title": d["title"],
                 "area": d.get("area", "unknown"),
@@ -81,58 +130,153 @@ def load_items(pending):
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             # ValueError covers json.JSONDecodeError and bad UTF-8.
             reason = "missing key {}".format(e) if isinstance(e, KeyError) else e
-            print("error: {}: {}".format(f, reason), file=sys.stderr)
+            error("error: {}: {}".format(f, reason))
             had_errors = True
             continue
+        item["deferred"] = (item["area"] == "skill" and
+                            normalize_target(item["target"]).split("/")[-1] == SELF_TARGET)
         items.append(item)
-    items.sort(key=lambda r: (SEVERITY_ORDER.get(r["severity"], 9), r["area"], r["action"]))
-    for i, item in enumerate(items, 1):
-        item["id"] = i
-    return items, had_errors
+    return group_items(items), had_errors
+
+
+def severity_rank(item):
+    return SEVERITY_ORDER.get(item["severity"], 9)
+
+
+def group_items(items):
+    """Group items by (area, target), order the groups, and number both."""
+    groups = {}
+    for item in items:
+        target = normalize_target(item["target"])
+        key = (item["area"], target if target != "—" else item["path"])
+        groups.setdefault(key, []).append(item)
+    for members in groups.values():
+        members.sort(key=lambda r: (severity_rank(r), r["action"], r["path"]))
+    ordered = sorted(
+        groups.values(),
+        key=lambda m: (min(severity_rank(r) for r in m), m[0]["area"],
+                       normalize_target(m[0]["target"])),
+    )
+    result = []
+    for g, members in enumerate(ordered, 1):
+        for item in members:
+            item["group"] = g
+            item["id"] = len(result) + 1
+            result.append(item)
+    return result
 
 
 def pick(items, n):
     if n < 1 or n > len(items):
-        print("error: no item #{} (have {})".format(n, len(items)), file=sys.stderr)
+        error("error: no item #{} (have {})".format(n, len(items)))
         sys.exit(2)
     return items[n - 1]
 
 
-def delete(items, numbers, pending):
+def delete(items, keys, decision, pending, force_deferred=False):
     root = pending.resolve()
-    chosen = [pick(items, n) for n in dict.fromkeys(numbers)]
+    by_key = {item["key"]: item for item in items}
+    chosen = []
+    for key in dict.fromkeys(keys):
+        if key not in by_key:
+            error("error: no item with key {}".format(key))
+            sys.exit(2)
+        if by_key[key]["deferred"] and not force_deferred:
+            error("error: {}: deferred (targets the retro skill); "
+                  "pass --force-deferred to delete it".format(key))
+            sys.exit(2)
+        chosen.append(by_key[key])
     for item in chosen:
         path = Path(item["path"])
         # Refuse anything that resolves outside the pending dir.
         if path.parent != root or path.suffix != ".json":
-            print("error: {}: not inside {}".format(path, root), file=sys.stderr)
+            error("error: {}: not inside {}".format(path, root))
             sys.exit(2)
+    with open(root / DECISION_LOG, "a") as log:
+        for item in chosen:
+            fields = ("key", "title", "area", "action", "target")
+            entry = dict({"decision": decision}, **{k: item[k] for k in fields})
+            log.write(json.dumps(entry, ensure_ascii=False) + "\n")
     for item in chosen:
         os.remove(item["path"])
-        print("deleted: {}: {}".format(item["path"], item["title"]))
+        out.print(Text("deleted: {}: {}".format(item["path"], item["title"])))
+
+
+def summary(pending):
+    log = pending / DECISION_LOG
+    if not log.exists():
+        out.print("No decisions recorded.", style="dim")
+        return
+    groups = {}
+    had_errors = False
+    for n, line in enumerate(log.read_text().splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            e = json.loads(line)
+            label = "{}/{} {}".format(e["area"], e["action"], normalize_target(e["target"]))
+            groups.setdefault(e["decision"], {}).setdefault(label, []).append(e["title"])
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            reason = "missing key {}".format(exc) if isinstance(exc, KeyError) else exc
+            error("error: {}:{}: {}".format(DECISION_LOG, n, reason))
+            had_errors = True
+    for decision in DECISIONS:
+        if decision in groups:
+            parts = ["{} ({})".format(label, "; ".join(titles))
+                     for label, titles in groups[decision].items()]
+            line = Text.assemble((decision.capitalize() + ":", "bold"), " ", ", ".join(parts))
+            out.print(line)
+    if had_errors:
+        # Keep the log so the bad lines can be inspected.
+        sys.exit(1)
+    log.unlink()
 
 
 def print_table(items):
     if not items:
-        print("No pending retro items.")
+        out.print("No pending retro items.", style="dim")
         return
-    print(f"{BOLD}{'#':<4} {'':2} {'Area':<10} {'Action':<8} {'Target':<20} Finding{RST}")
+    table = Table(box=box.SIMPLE_HEAD, header_style="bold", pad_edge=False)
+    table.add_column("#", no_wrap=True)
+    table.add_column("", no_wrap=True)
+    table.add_column("Area", no_wrap=True)
+    table.add_column("Action", no_wrap=True)
+    table.add_column("Target", no_wrap=True)
+    table.add_column("Finding", overflow="fold")
+    group = None
     for item in items:
-        color, icon = SEVERITY_STYLE.get(item["severity"], (RST, "?"))
-        target = normalize_target(item["target"])
-        print(
-            f"{color}{item['id']:<4} {icon}  {item['area']:<10} {item['action']:<8} "
-            f"{target:<20} {item['title']}{RST}"
+        if item["group"] != group:
+            if group is not None:
+                table.add_section()
+            group = item["group"]
+            members = [r for r in items if r["group"] == group]
+            gstyle, _ = SEVERITY_STYLE.get(min(members, key=severity_rank)["severity"],
+                                           UNKNOWN_STYLE)
+            table.add_row(
+                Text("G{}".format(group)), "", Text(item["area"]), "",
+                Text(normalize_target(item["target"])),
+                Text("({} items)".format(len(members))),
+                style="bold " + gstyle,
+            )
+        style, icon = SEVERITY_STYLE.get(item["severity"], UNKNOWN_STYLE)
+        finding = item["title"] + (" [deferred: edits retro]" if item["deferred"] else "")
+        table.add_row(
+            Text(str(item["id"])), icon, Text(item["area"]), Text(item["action"]),
+            Text(normalize_target(item["target"])), Text(finding), style=style,
         )
+    out.print(table)
+    if any(item["deferred"] for item in items):
+        out.print("Deferred items target the retro skill; apply them outside a retro.",
+                  style="yellow")
 
 
 def main():
     parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description=DOC, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "--dir",
-        default=Path.home() / ".kiro" / "retro" / "pending",
+        default=None,
         type=Path,
         help="Path to retro pending directory",
     )
@@ -141,26 +285,43 @@ def main():
     mode.add_argument("--count", action="store_true", help="print item count")
     mode.add_argument("--path", type=int, metavar="N", help="print path of item N")
     mode.add_argument(
-        "--delete", type=int, nargs="+", metavar="N", help="delete items N..."
+        "--delete", nargs="+", metavar="KEY", help="delete items by key"
     )
+    mode.add_argument("--summary", action="store_true", help="print decisions")
+    parser.add_argument("--decision", choices=DECISIONS, help="decision for --delete")
+    parser.add_argument("--exclude-deferred", action="store_true",
+                        help="with --count, skip deferred items")
+    parser.add_argument("--force-deferred", action="store_true",
+                        help="with --delete, allow deleting deferred items")
+    parser.add_argument("--min-severity", choices=tuple(SEVERITY_ORDER),
+                        help="with --count, count only this severity or higher")
     args = parser.parse_args()
+    if args.delete and not args.decision:
+        parser.error("--delete requires --decision")
 
-    if not args.dir.is_dir():
-        print("error: {}: not a directory".format(args.dir), file=sys.stderr)
+    explicit = args.dir is not None
+    args.dir = args.dir if explicit else DEFAULT_DIR
+    # A never-created default folder is an empty queue; glob() yields nothing.
+    if (explicit or args.dir.exists()) and not args.dir.is_dir():
+        error("error: {}: not a directory".format(args.dir))
         sys.exit(1)
 
     items, had_errors = load_items(args.dir)
     if args.list:
-        order = ("id", "path", "title", "area", "action", "severity", "target",
-                 "detail", "evidence")
+        order = ("id", "key", "group", "path", "title", "area", "action", "severity",
+                 "target", "detail", "evidence", "deferred")
         print(json.dumps([{k: it[k] for k in order} for it in items], indent=2,
                          ensure_ascii=False))
     elif args.count:
-        print(len(items))
+        limit = SEVERITY_ORDER[args.min_severity] if args.min_severity else 9
+        print(sum(1 for it in items if severity_rank(it) <= limit
+                  and not (args.exclude_deferred and it["deferred"])))
     elif args.path is not None:
         print(pick(items, args.path)["path"])
     elif args.delete:
-        delete(items, args.delete, args.dir)
+        delete(items, args.delete, args.decision, args.dir, args.force_deferred)
+    elif args.summary:
+        summary(args.dir)
     else:
         print_table(items)
 
