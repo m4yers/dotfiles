@@ -8,27 +8,14 @@ description: Reviews learnings queued as JSON items in ~/.kiro/retro/pending/ an
 
 Review learnings queued during the session and encode the approved ones into
 skills, steering, or prompts. The `retro` steering file queues them as JSON
-files in the pending folder.
-
-## Invariants
-
-These hold whatever path the flow takes.
-
-1. Retro skill changes MUST stay out of retro sessions, because modifying the
-   skill that is currently executing creates self-referential loops.
-2. Findings MUST be generalized into durable rules, not incident-specific
-   fixes, because specific details go stale while patterns endure. Ask: "If I
-   strip the specific names, does the rule still hold?" Specific details
-   belong in the evidence, not the rule.
-3. The entire skill directory (SKILL.md + references/) MUST be read before
-   proposing a skill change, because partial reads cause contradictions. The
-   reads are independent; make all calls in parallel.
-4. Each finding MUST get one concrete proposed change; present alternatives
-   only when the user asks.
+files in the pending folder with `scripts/write-retro-item.py`, prompted by
+`scripts/retro-reminder.sh`, which an agent hook runs; this flow calls
+neither.
 
 ## Dependencies
 
 - `tiling` — activity tracking.
+- `uv` — runs `RETRO_TABLE` as an inline (PEP 723) script with `rich`.
 - `dojo` / `sifu` — authoring conventions (`sifu/references/`) and the
   `autochecks` lint run after each skill change.
 
@@ -40,26 +27,53 @@ These hold whatever path the flow takes.
 The activity label target is `default` when using the default folder,
 `custom` when an explicit folder is provided.
 
-## Commands
+## Aliases
 
 ```bash
 TTM=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
 RETRO_TABLE=~/.kiro/skills/home/retro/scripts/retro-table.py
-RETRO_WRITE=~/.kiro/skills/home/retro/scripts/write-retro-item.py
 LIST_NS=~/.kiro/skills/home/retro/scripts/list-namespaces.py
-CHECK_TARGET=~/.kiro/skills/home/retro/scripts/list-namespaces.py
+LINT_WIDTH=~/.kiro/skills/home/retro/scripts/lint-width.py
 SIFU=~/.kiro/skills/home/sifu/scripts/sifu.sh
 ```
 
-- `RETRO_TABLE` shows the dashboard and, with `--list`, `--count`, `--path
-  N` or `--delete N...`, lists, counts, resolves or deletes pending items by
-  dashboard number. See `--help` for the JSON shape.
-- `RETRO_WRITE` queues one item; the `retro` steering file calls it, this
-  flow does not.
-- `LIST_NS` lists skill namespaces; `CHECK_TARGET --check` validates a new
-  target path (see [namespace decision](references/namespace-decision.md)).
-- `scripts/retro-reminder.sh` is run by the agent hook in dotfiles-hidden
-  `targets/aws-kiro/agents/trusted-aws.json`; this flow does not call it.
+- `RETRO_TABLE` manages pending items; run `--help` for its modes and the
+  `--list` JSON shape.
+- `LINT_WIDTH` checks steering and prompt files against the sifu line-width
+  rules.
+- `LIST_NS` lists skill namespaces; `LIST_NS --check` validates a new target
+  path (see [namespace decision](references/namespace-decision.md)).
+
+## Invariants
+
+These hold whatever path the flow takes.
+
+1. Retro skill changes MUST stay out of retro sessions, because modifying the
+   skill that is currently executing creates self-referential loops.
+   `RETRO_TABLE` flags such items `deferred`; leave them pending.
+2. Findings MUST be generalized into durable rules, not incident-specific
+   fixes, because specific details go stale while patterns endure. Ask: "If I
+   strip the specific names, does the rule still hold?" Specific details
+   belong in the evidence, not the rule.
+3. The entire skill directory (SKILL.md + references/) MUST be read before
+   proposing a skill change, because partial reads cause contradictions. The
+   reads are independent; make all calls in parallel.
+4. Each target group MUST get one combined concrete change that covers all
+   of its findings, because separate edits to one file overlap and
+   contradict each other; present alternatives only when the user asks.
+5. Changes MUST NOT be written to any target until the user approves that
+   group, because an unapproved edit to a skill, steering or prompt changes
+   every later session without consent.
+6. Items MUST be deleted only by the `key` from the latest `--list`, with
+   the decision recorded through `--decision`, because the Step 6 summary is
+   built from that log.
+7. Before creating a skill or steering file, the user MUST confirm the
+   placement (broaden an overlapping skill; steering only for rules used in
+   most conversations), because a new file adds routing or per-turn cost.
+8. Changes to skill files MUST follow the 80-char prose, aligned table and
+   single-line frontmatter rules of the sifu style guide in
+   `~/.kiro/skills/home/sifu/references/style.md`, because the lint in
+   Step 5 rejects anything else.
 
 ## Workflow
 
@@ -82,7 +96,7 @@ $TTM activity set "retro(<target>): Load Learnings"
    ```
 
    Exit 1 means some files were skipped; the `error:` lines name them. Note
-   them for the Step 5 summary.
+   them for the Step 6 summary.
 
 On completion: proceed to Step 2.
 
@@ -99,88 +113,116 @@ $TTM activity set "retro(<target>): Pre-check"
 2. Ultrathink, then decide for each finding: novel or already covered
    (encoded in the target, or a duplicate of another finding).
 3. Tell the user which findings are covered, one line each with the file
-   that already encodes it.
-4. Delete the covered findings in one call, using ids from the latest
-   `--list`:
+   that already encodes it. STOP and wait for the user to confirm.
+4. Delete only the confirmed findings in one call, using keys from the
+   latest `--list`:
 
    ```bash
-   $RETRO_TABLE --dir <folder> --delete <N> [<N> ...]
+   $RETRO_TABLE --dir <folder> --delete <key> [<key> ...] --decision covered
    ```
 
 On completion: proceed to Step 3.
 
 ### Step 3: Dashboard
 
-Goal: show the actionable findings and let the user pick.
+Goal: show the actionable target groups and let the user pick one.
 
 ```bash
 $TTM activity set "retro(<target>): Dashboard"
 ```
 
-1. Run the dashboard:
+1. Count the actionable findings:
+
+   ```bash
+   $RETRO_TABLE --dir <folder> --count --min-severity medium --exclude-deferred
+   ```
+
+   It prints `0`: say "No actionable learnings from this session." and go
+   to Step 6.
+
+2. Run the dashboard:
 
    ```bash
    $RETRO_TABLE --dir <folder>
    ```
 
-2. Show the script output unchanged, then append the prompt below.
+3. Show the script output unchanged, then append the prompt below.
 
    ```
-   → Pick a number to start, or "all" to go through each
+   → Pick a group (G<n>) to start, or "all" to go through each
    ```
-
-3. If there are zero high/medium findings, say "No actionable learnings from
-   this session." and stop.
 
 4. STOP and wait for the user.
 
 On completion: proceed to Step 4.
 
-### Step 4: Process One at a Time
+### Step 4: Propose One Group
 
-Goal: get an apply or skip decision for each selected finding.
+Goal: get an apply, skip or drop decision for the selected target group.
 
 ```bash
-$TTM activity set "retro(<target>): Process Findings"
+$TTM activity set "retro(<target>): Propose Group"
 ```
 
-1. Ultrathink about the proposed change, then show it and ask **apply /
-   skip?** STOP and wait for the user.
+1. Read the group's target once, per Invariant 3.
+2. Ultrathink over all of the group's findings to form one combined change.
+3. Show the change in the block below and ask **apply / skip / drop #N?**
 
    ```
-   ## [#N] Finding title
-   **Area:** skill | **Action:** update | **Severity:** high
-   **Target:** <skill-name>
+   ## [G<n>] <area>: <target>
    **Path:** ~/.kiro/skills/<ns>/<skill-name>/SKILL.md
-   **Evidence:** <what happened in the conversation>
-   **Proposed change:** <concrete diff or description>
+   - [#N] <title> (<action>, <severity>) — <evidence>
+   - [#M] <title> (<action>, <severity>) — <evidence>
+   **Proposed change:** <one combined diff covering every finding above>
    ```
 
-2. On apply, make the change per [Apply Rules](#apply-rules).
+4. STOP and wait for the user.
 
-3. On apply to a skill, lint it and fix every error before going on:
+On completion: proceed to Step 5.
+
+### Step 5: Apply One Group
+
+Goal: write the approved change and record the group's decisions.
+
+```bash
+$TTM activity set "retro(<target>): Apply Group"
+```
+
+1. On apply, make the combined change in one edit per [Rules](#rules),
+   leaving out any dropped findings.
+
+2. On apply, lint the target once and fix every error before going on.
+   Skill:
 
    ```bash
    $SIFU autochecks <skill-dir> --format text
    ```
 
-   Pass: `Summary: 0 errors`. Fail: fix the reported lines and rerun.
-   Steering and prompt files have no autocheck; check them against the
-   formatting rule in Apply Rules.
-
-4. Record the decision, then delete the item by its number on the latest
-   dashboard:
+   Pass: `Summary: 0 errors`. Steering or prompt file:
 
    ```bash
-   $RETRO_TABLE --dir <folder> --delete <N>
+   $LINT_WIDTH <file>
    ```
 
-5. Re-display the dashboard with `$RETRO_TABLE --dir <folder>`; it also
-   shows items added during the session. STOP and wait for the next pick.
+   Pass: exit 0, no output. Fail: fix the reported lines and rerun.
 
-When no findings remain: proceed to Step 5.
+3. Delete the group's items by key from the latest `--list`, one call per
+   decision. Dropped findings are `skipped` unless the user asks to keep
+   them pending:
 
-### Step 5: Summary & Cleanup
+   ```bash
+   $RETRO_TABLE --dir <folder> --delete <key> [<key> ...] \
+       --decision <applied|skipped>
+   ```
+
+4. Re-display the dashboard with `$RETRO_TABLE --dir <folder>`; it also
+   shows items added during the session.
+
+5. STOP and wait for the next pick, then re-enter Step 4.
+
+When no groups remain: proceed to Step 6.
+
+### Step 6: Summary & Cleanup
 
 Goal: report every decision and confirm the pending folder is empty.
 
@@ -188,34 +230,44 @@ Goal: report every decision and confirm the pending folder is empty.
 $TTM activity set "retro(<target>): Summary & Cleanup"
 ```
 
-1. Print the summary, one entry per deleted item:
-
-   ```
-   Applied: 2 (skill/update: <skill>, steering/new: <rule>)
-   Skipped: 1 (<title>)
-   Covered: 1 (<title> → <file>)
-   ```
-
-2. Check that nothing is left:
+1. Print the summary from the decision log, plus any files Step 1 skipped:
 
    ```bash
-   $RETRO_TABLE --dir <folder> --count
+   $RETRO_TABLE --dir <folder> --summary
    ```
 
-   Pass: prints `0`, exit 0. Fail: show the remaining items with
-   `$RETRO_TABLE --dir <folder>`, ask whether to process or discard them,
-   STOP and wait for the user, then re-enter Step 4.
+2. Check that nothing but deferred items is left:
 
-3. Mark the flow done:
+   ```bash
+   $RETRO_TABLE --dir <folder> --count --exclude-deferred
+   ```
+
+   Pass: prints `0`; go to sub-step 5.
+
+3. On fail, show the remaining items with `$RETRO_TABLE --dir <folder>` and
+   ask whether to process or discard them.
+
+4. STOP and wait for the user. Process: re-enter Step 4. Discard: delete
+   them with keys from a fresh `--list`, then rerun sub-step 2:
+
+   ```bash
+   $RETRO_TABLE --dir <folder> --delete <key> [<key> ...] --decision skipped
+   ```
+
+5. Mark the flow done:
 
    ```bash
    $TTM activity set "retro(<target>): Done"
    ```
 
-## Apply Rules
+## Rules
+
+### Apply
 
 - skill/update: read the full target skill directory, then apply the change
-  with `fs_write` or `str_replace`.
+  with `fs_write` or `str_replace`. Put content in SKILL.md only when every
+  run needs it; otherwise add it to a `references/` file linked from the
+  step that uses it.
 - skill/new: search installed skills for overlapping scope with `grep -R
   --include=SKILL.md '^description:' ~/.kiro/skills/`. If one overlaps, ask
   whether to broaden it instead and STOP and wait for the user; when
@@ -224,19 +276,21 @@ $TTM activity set "retro(<target>): Summary & Cleanup"
   `SKILL.md` at the checked path following
   `~/.kiro/skills/home/sifu/references/authoring.md` (frontmatter, trigger
   phrases, completion status section).
-- steering/update: read the target, apply with `fs_write`.
-- steering/new: load [namespace decision](references/namespace-decision.md),
-  then create `{name}.md` at the checked path.
+- steering/update: read the target and place the content in the cheapest
+  tier that fits: steering is paid every turn, SKILL.md on activation, a
+  reference file only when read. Move content to a skill when it is not
+  needed in most conversations, then apply with `fs_write`.
+- steering/new: ask the user whether the rule applies to most
+  conversations and STOP and wait; if not, handle the finding as
+  skill/update or skill/new. Otherwise load
+  [namespace decision](references/namespace-decision.md), then create
+  `{name}.md` at the checked path.
 - prompt/update: read the target prompt in `~/.kiro/prompts/`, apply the
   change with `fs_write`.
 - prompt/new: create `~/.kiro/prompts/{name}.md`. Prompts are flat, so no
   namespace selection is required.
 
-Formatting: changes to skill files MUST follow the 80-char prose, aligned table
-and single-line frontmatter rules of the sifu style guide in
-`~/.kiro/skills/home/sifu/references/style.md`.
-
-## Severity
+### Severity
 
 - **high** — user corrected the agent, wasted >2 min, factual error, or data
   loss risk
@@ -248,9 +302,9 @@ and single-line frontmatter rules of the sifu style guide in
 
 | Status               | Criteria                                                              |
 | -------------------- | --------------------------------------------------------------------- |
-| `DONE`               | measure: `--count` prints 0 and every deleted item is in the Step 5   |
-|                      | summary as applied, skipped or covered; intent: every pending         |
-|                      | learning was shown to the user and applied or declined                |
+| `DONE`               | measure: `--count --exclude-deferred` prints 0 and `--summary` lists  |
+|                      | every deleted item as applied, skipped or covered;                    |
+|                      | intent: every pending learning was shown to the user and decided      |
 | `DONE_WITH_CONCERNS` | measure: `--count` prints 0 but a script exited non-zero (skipped     |
 |                      | files, lint unavailable); intent: decisions recorded, tooling needs a |
 |                      | retro                                                                 |
