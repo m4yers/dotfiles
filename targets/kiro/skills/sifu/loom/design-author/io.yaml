@@ -15,6 +15,7 @@ input:
       - workflow
       - reference
       - flow
+      - principle
     description:
       type: string
     purpose:

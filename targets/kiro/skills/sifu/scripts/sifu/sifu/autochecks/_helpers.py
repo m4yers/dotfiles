@@ -74,7 +74,8 @@ def to_finding(f) -> Finding:
 # ---------------------------------------------------------------------------
 
 # Valid skill types per authoring.md §3.3.
-VALID_TYPES = {"interface", "tool", "workflow", "reference", "flow"}
+VALID_TYPES = {"interface", "tool", "workflow", "reference", "flow",
+               "principle"}
 
 # Trigger keywords that should appear in `description` so the
 # router can match user intent — authoring.md §3.4.

@@ -27,6 +27,7 @@ properties:
         - workflow
         - reference
         - flow
+        - principle
       description:
         type: string
         maxLength: 1024

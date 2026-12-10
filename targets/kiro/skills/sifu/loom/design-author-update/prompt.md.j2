@@ -26,6 +26,8 @@ touches. These reads are independent; read the files in parallel.
 2. One `change_plan.files[]` entry per file.
 3. Unresolved choices go in `change_plan.open_questions`, not silent picks.
 4. `change_plan.rationale`: at most ~5 sentences, why these files.
+5. A changed description keeps one purpose clause plus `Use when`
+   triggers (AUT-3-4); a changed H1 intro states purpose only (STY-1-16).
 
 ## Authoring rules
 
@@ -49,7 +51,7 @@ it touches a `prompt.md.j2` or `message.md.j2`; otherwise skip them.
 
 ## Type-specific guidance
 
-{% include (input.type if input.type in ['interface', 'tool', 'workflow', 'reference', 'flow'] else 'workflow') ~ '-conventions.md' %}
+{% include (input.type if input.type in ['interface', 'tool', 'workflow', 'reference', 'flow', 'principle'] else 'workflow') ~ '-conventions.md' %}
 
 ## Output
 

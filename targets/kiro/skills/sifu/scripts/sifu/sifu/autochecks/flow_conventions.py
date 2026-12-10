@@ -29,12 +29,17 @@ def rule_2_2_workflow_section(
 def rule_2_3_invariants_section(
     headings: List[Tuple[int, int, str]],
 ) -> List[Finding]:
-    """A flow skill MUST have a `## Invariants` section.
+    """A flow skill MUST have a `## Invariants` section and no `## Rules`.
 
     Rule: FLW-2-3
     """
-    if any(lvl == 2 and text.strip() == "Invariants"
-           for _, lvl, text in headings):
-        return []
-    return [("SKILL.md", 0,
-             "flow skill has no `## Invariants` section")]
+    findings: List[Finding] = [
+        ("SKILL.md", ln,
+         "flow skill has `## Rules` — fold it into `## Invariants`")
+        for ln, lvl, text in headings
+        if lvl == 2 and text.strip() == "Rules"]
+    if not any(lvl == 2 and text.strip() == "Invariants"
+               for _, lvl, text in headings):
+        findings.append(("SKILL.md", 0,
+                         "flow skill has no `## Invariants` section"))
+    return findings

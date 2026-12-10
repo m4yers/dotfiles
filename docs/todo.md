@@ -24,6 +24,14 @@ file they concern. Remove the line when the work lands.
   subfolder handling.
 - [ ] `targets/vim/vimrc`: `FocusLost` autosave does not fire in iTerm.
 
+## Kiro
+
+
+- [ ] `targets/kiro/steering/`: once the `mjolnir` skill (pstack-style
+  router) handles work end to end, delete the steering files it
+  absorbed as principle skills (no-reinvent, no-gaming, no-rush,
+  no-yapping) so each rule has one source.
+
 ## Scripts
 
 - [ ] `targets/scripts/export/gpgdisk`: unmount all subdirectories on close.

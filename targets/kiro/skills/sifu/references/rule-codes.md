@@ -35,6 +35,7 @@ in `audit-checks`, and judged three at a time by `audit-shard`.
 | `tool-conventions.md`        | TOL  | type:tool                   |
 | `reference-conventions.md`   | REF  | type:reference, references  |
 | `flow-conventions.md`        | FLW  | type:flow                   |
+| `principle-conventions.md`   | PRN  | type:principle              |
 | `rule-codes.md`              | RUL  | rule-refs                   |
 
 `design-*.md` and `plan-topology.md` hold no rules and carry no code.
@@ -77,20 +78,22 @@ SCR-1-5 (MUST handle errors) 65 + 15 = 80; STY-1-7 (prose MUST fill) 65 + 0 =
 | below   | 0-49   | not sharded                             | included        |
 
 References are included whole into `design-author` and `skill-materialize`, so
-rules below 50 still shape new skills; review only judges the bands. Rules with
-a `(check: ...)` back-pointer are never sharded: `audit-autochecks` emits them
-with the rule's severity and confidence 100.
+rules below 50 still shape new skills; review only judges the bands. A `small`
+skill (§4) is sharded on the Error and Warning bands only, which fits one wave.
+Rules with a `(check: ...)` back-pointer are never sharded: `audit-autochecks`
+emits them with the rule's severity and confidence 100.
 
 ## 4. Topics
 
 `audit-topics` probes the skill directory and emits every matching topic:
-`always`; `type:<interface|tool|workflow|reference|flow>` from the
-frontmatter; `scripts` (`scripts/` exists); `python` (`*.py`); `bash` (`*.sh`);
-`loom` (any `loom*/` directory); `prompts` (`*.md.j2` under
+`always`; `type:<interface|tool|workflow|reference|flow|principle>` from
+the frontmatter; `scripts` (`scripts/` exists); `python` (`*.py`); `bash`
+(`*.sh`); `loom` (any `loom*/` directory); `prompts` (`*.md.j2` under
 `loom*/`); `templates`; `schemas`; `references`; `subagents` (SKILL.md
 mentions `subagent` or `sub-agent`); `rule-refs` (a reference declares
-`**Code:**`). A reference is selected when any of its `Applies` topics is
-detected; rules inside a selected file are filtered by severity only.
+`**Code:**`); `small` (SKILL.md is the only file and is at most 60 lines). A
+reference is selected when any of its `Applies` topics is detected; rules inside
+a selected file are filtered by severity only.
 
 ## 5. Finding Confidence
 

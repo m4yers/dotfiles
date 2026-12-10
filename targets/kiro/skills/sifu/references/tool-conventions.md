@@ -38,10 +38,7 @@ authoring rules in `authoring.md`.
    invocation message or the skill MUST ask for them explicitly. (check:
    `autochecks/tool_conventions.py:rule_2_2_parameters_section`)
 
-3. (rule: TOL-2-3, severity: 50) A tool skill SHOULD contain a `## Dependencies`
-   section before `## Steps` when it depends on other skills or external tools.
-
-4. (rule: TOL-2-4, severity: 20) A tool skill MAY contain `## Output` (when the
+3. (rule: TOL-2-3, severity: 20) A tool skill MAY contain `## Output` (when the
    tool produces a file or report) and `## Rules` (cross-step constraints)
    sections.
 
@@ -76,7 +73,6 @@ authoring rules in `authoring.md`.
 
 ```
 (description)
-## Dependencies     (optional)
 ## Parameters
 ## Rules            (optional)
 ## Steps

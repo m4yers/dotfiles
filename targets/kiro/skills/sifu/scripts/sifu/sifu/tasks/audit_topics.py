@@ -11,6 +11,19 @@ from pathlib import Path
 from sifu import rules
 
 _SUBAGENT_RE = re.compile(r"sub-?agent", re.IGNORECASE)
+# 60 lines: principles cap at 25 (PRN-3-2) and short reference skills fit
+# under 60; past that a skill has enough surface to need the Info band.
+_SMALL_MAX_LINES = 60
+
+
+def _is_small(root: Path) -> bool:
+    skill_md = root / "SKILL.md"
+    if not skill_md.is_file() or any(
+            p != skill_md for p in root.iterdir()
+            if not p.name.startswith(".")):
+        return False
+    return len(skill_md.read_text(encoding="utf-8").splitlines()) \
+        <= _SMALL_MAX_LINES
 
 
 def run(skill_dir: str, skill_type: str) -> dict:
@@ -34,6 +47,7 @@ def run(skill_dir: str, skill_type: str) -> dict:
             for p in (root / "references").glob("*.md")
             for line in p.read_text(encoding="utf-8").splitlines()[:6]
         ) if (root / "references").is_dir() else False,
+        "small": _is_small(root),
     }
     topics.extend(t for t, hit in probes.items() if hit)
     return {"topics": topics}

@@ -20,7 +20,9 @@ when creating or updating skills.
    `~/.kiro/skills/{category}/{skill-name}/`.
 2. (rule: AUT-1-2, severity: 90) `SKILL.md` MUST exist at the skill root.
 3. (rule: AUT-1-3, severity: 50) Reference docs SHOULD live in `references/`.
-   (check: `autochecks/authoring.py:rule_1_3_md_under_references`)
+   `playbooks/*.md` are exempt, because a router skill loads them by path as
+   step lists, not as reference docs. (check:
+   `autochecks/authoring.py:rule_1_3_md_under_references`)
 4. (rule: AUT-1-4, severity: 70) Shapes used by more than one task or script
    MUST live in top-level `schemas/` and be pulled in via relative `$ref`; a
    shape used by one task stays inline in that task's `io.yaml`. Schemas MUST
@@ -29,7 +31,8 @@ when creating or updating skills.
    `autochecks/authoring.py:rule_1_4_schemas_top_level`)
 5. (rule: AUT-1-5, severity: 70) Files with placeholders or used as starting
    points (artifact templates, example outputs, stage templates) MUST live under
-   `templates/`.
+   `templates/`. `playbooks/*.md` are exempt, because their steps are copied
+   verbatim into a plan, not filled in.
 6. (rule: AUT-1-6, severity: 70) Executable scripts MUST live under `scripts/`.
    (check: `autochecks/authoring.py:rule_1_6_scripts_directory`)
 7. (rule: AUT-1-7, severity: 90) Loomv2 task folders MUST live under a loom root
@@ -51,6 +54,8 @@ when creating or updating skills.
 ├── schemas/              # Optional — shared schemas ($ref targets)
 ├── templates/            # Optional — fill-in templates
 ├── loom/                 # Workflow — loomv2 graph(s) + task folders
+├── playbooks/            # Optional — step lists a flow copies into a plan;
+│                         #   other namespaces extend it by adding files
 └── scripts/              # Optional — executable scripts
 ```
 
@@ -77,11 +82,14 @@ when creating or updating skills.
    `autochecks/authoring.py:rule_3_2_name_format`)
 
 3. (rule: AUT-3-3, severity: 90) `type` MUST be one of `interface`, `tool`,
-   `workflow`, `reference`, `flow`. (check:
+   `workflow`, `reference`, `flow`, `principle`. (check:
    `autochecks/authoring.py:rule_3_3_type_values`)
 
-4. (rule: AUT-3-4, severity: 80) `description` MUST be ≤1024 chars and MUST
-   include trigger keywords for routing. (check:
+4. (rule: AUT-3-4, severity: 80) `description` MUST be ≤200 chars: one short
+   clause stating what the skill is for at the logical level, then `Use when
+   <trigger phrases>`. It MUST NOT list steps, mechanisms, or sub-features,
+   because the description loads in every session and the body already
+   carries the behaviour. (check:
    `autochecks/authoring.py:rule_3_4_description_length`)
 
 5. (rule: AUT-3-5, severity: 65) `description` MUST be written in third person
@@ -118,6 +126,10 @@ description: What it does. Use when [trigger phrases].
    SHALL contain numbered steps; a `tool` step is itself one indivisible
    action, and a `workflow` or `flow` step contains sub-steps that are single
    indivisible actions.
+7. (rule: AUT-4-7, severity: 80) `principle` skills MUST state one engineering
+   rule as an H1 plus one or two prose paragraphs, cited by name
+   (`principle-<name>`) and loaded on demand, with no other sections or files;
+   see `principle-conventions.md`.
 
 | Type        | Examples                 |
 | ----------- | ------------------------ |
@@ -126,6 +138,7 @@ description: What it does. Use when [trigger phrases].
 | `workflow`  | sifu, project-design     |
 | `flow`      | live-journal             |
 | `reference` | writing-cpp, obsidian    |
+| `principle` | principle-prove-it-works |
 
 ## 5. See Also
 
@@ -138,5 +151,5 @@ description: What it does. Use when [trigger phrases].
 - `model-awareness.md` — model behaviour tendencies and token budget.
 - `secure-llm-conventions.md` — security frame for external content.
 - `interface-conventions.md`, `tool-conventions.md`, `workflow-conventions.md`,
-  `flow-conventions.md`, `reference-conventions.md` — per-type structure
-  rules.
+  `flow-conventions.md`, `reference-conventions.md`,
+  `principle-conventions.md` — per-type structure rules.

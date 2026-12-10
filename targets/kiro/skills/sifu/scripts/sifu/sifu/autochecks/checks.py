@@ -18,6 +18,7 @@ from sifu.autochecks import (
     authoring,
     flow_conventions,
     interface_conventions,
+    principle_conventions,
     reference_conventions,
     rule_codes,
     script_conventions,
@@ -147,12 +148,17 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
     # Frontmatter (also checks §3.6 single-line rule via parser).
     fields, fm_findings = parse_frontmatter(lines)
     findings.extend(to_finding(f)._replace(code="AUT-3-6") for f in fm_findings)
+    skill_type = fields.get("type", ("",))[0]
+    # Principles are one natural-language rule with no terminal state:
+    # STY-1-4 and CMP-1-1/CMP-1-2 exempt them (principle-conventions.md).
+    is_principle = skill_type == "principle"
 
     # authoring.md §3 Frontmatter.
     findings.extend(authoring.rule_3_2_name_format(fields))
     findings.extend(authoring.rule_3_3_type_values(fields))
     findings.extend(authoring.rule_3_4_description_length(fields))
     findings.extend(authoring.rule_3_5_description_person(fields))
+    findings.extend(authoring.rule_9_4_description_names_no_skills(fields))
 
     # authoring.md §1 Directory Structure.
     findings.extend(authoring.rule_1_3_md_under_references(skill_dir))
@@ -162,13 +168,16 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
 
     # style.md §1 Style Guide (applied to SKILL.md).
     findings.extend(authoring.rule_5_3_no_readme(skill_dir))
-    findings.extend(authoring.rule_5_4_constraints_form(lines, "SKILL.md"))
+    if not is_principle:
+        findings.extend(
+            authoring.rule_5_4_constraints_form(lines, "SKILL.md"))
     findings.extend(authoring.rule_5_7_line_widths(lines, "SKILL.md"))
     findings.extend(authoring.rule_5_9_emphasis_stacking(lines, "SKILL.md"))
 
     # completion.md §1 Completion Status.
-    findings.extend(authoring.rule_6_1_completion_section(lines))
-    findings.extend(authoring.rule_6_2_completion_statuses(lines))
+    if not is_principle:
+        findings.extend(authoring.rule_6_1_completion_section(lines))
+        findings.extend(authoring.rule_6_2_completion_statuses(lines))
 
     # style.md §2 Handle Policy.
     findings.extend(authoring.rule_7_1_no_other_aliases(lines, "SKILL.md"))
@@ -187,10 +196,11 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
         script_conventions.rule_5_2_pyproject_per_package(skill_dir)
     )
 
-    # Type-specific structure (interface / tool / workflow / reference / flow).
+    # Type-specific structure (interface / tool / workflow / reference /
+    # flow / principle).
     headings = get_headings(lines)
+    findings.extend(authoring.rule_5_17_no_dependencies_section(headings))
     if "type" in fields:
-        skill_type = fields["type"][0]
         if skill_type == "interface":
             findings.extend(
                 interface_conventions.rule_2_1_invocation_section(headings)
@@ -265,6 +275,24 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
             )
             findings.extend(
                 reference_conventions.rule_5_3_no_invocation_api(headings)
+            )
+        elif is_principle:
+            findings.extend(
+                principle_conventions.rule_2_1_name_prefix(skill_dir, fields)
+            )
+            findings.extend(
+                principle_conventions.rule_2_2_description_shape(fields)
+            )
+            findings.extend(principle_conventions.rule_3_1_body_shape(lines))
+            findings.extend(principle_conventions.rule_3_2_length(lines))
+            findings.extend(
+                principle_conventions.rule_3_3_natural_language(lines)
+            )
+            findings.extend(principle_conventions.rule_4_1_no_sections(headings))
+            findings.extend(principle_conventions.rule_4_2_no_steps(lines))
+            findings.extend(principle_conventions.rule_4_3_single_file(skill_dir))
+            findings.extend(
+                principle_conventions.rule_4_4_no_completion(headings)
             )
 
     # Per-reference-file checks.

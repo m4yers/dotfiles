@@ -1,7 +1,7 @@
 ---
 name: sifu
 type: workflow
-description: Creates, updates, or reviews Kiro skills via a loomv2 graph; loomv2 successor to dojo. New workflow skills default to loomv2, with a `flow` type for adaptable prose-step workflows. Use when user says "sifu", "sifu create", "sifu update", "sifu review". Do NOT use for legacy loom skill authoring unless asked — use dojo instead. Do NOT use for applying queued session learnings from ~/.kiro/retro/pending/ — use retro instead.
+description: Creates, updates, or reviews Kiro skills. Use when the user says "sifu", "sifu create", "sifu update", "sifu review".
 ---
 
 # Sifu
@@ -12,14 +12,8 @@ autochecks, then the rules of the conventions references the skill's topics
 select, judged in waves of 16 shards of at most 3 rules each and ranked by rule
 severity and finding confidence ([rule codes](references/rule-codes.md)). Skill
 types are `interface`, `tool`, `workflow` (loomv2, the default for multi-step
-work), `reference`, and `flow` (prose steps that adapt).
-
-## Dependencies
-
-- `loomv2` — graph execution.
-- `tiling` — activity tracking.
-- `editor` — file and diff display at human gates.
-- `template`, `secure-llm` — prompt rendering and security frame.
+work), `reference`, `flow` (prose steps that adapt), and `principle` (one rule
+other skills cite by name).
 
 ## Parameters
 
@@ -49,6 +43,15 @@ work), `reference`, and `flow` (prose steps that adapt).
    gate has returned, never in the same batch as the dispatch, because
    `complete` reads whatever output exists and a batched call marks the
    task done on stale or missing data.
+8. When the operator asks for several sibling `reference` or `principle`
+   skills with one shape, `create` SHOULD run for the first one only. Write
+   the rest from its accepted SKILL.md, check each, then show them together
+   for one operator review, because each later run repeats the same gates
+   and audit for no new findings. Pass: `Summary: 0 errors`.
+   ```bash
+   SIFU_CLI=~/.kiro/skills/home/sifu/scripts/sifu.sh
+   $SIFU_CLI autochecks <skill-dir> --format text
+   ```
 
 ## Workflow
 
@@ -150,8 +153,9 @@ Task DAGs per graph, with the legend ○ tool · ◆ agent · ▣ human · ↻ l
 - [Flow conventions](references/flow-conventions.md) — prose-step
   workflows that adapt while running.
 - [Interface](references/interface-conventions.md),
-  [tool](references/tool-conventions.md), and
-  [reference](references/reference-conventions.md) conventions.
+  [tool](references/tool-conventions.md),
+  [reference](references/reference-conventions.md), and
+  [principle](references/principle-conventions.md) conventions.
 - [Script conventions](references/script-conventions.md),
   [secure-LLM conventions](references/secure-llm-conventions.md),
   [model awareness](references/model-awareness.md).
@@ -160,7 +164,8 @@ Task DAGs per graph, with the legend ○ tool · ◆ agent · ▣ human · ↻ l
   [tool](references/design-tool.md),
   [workflow](references/design-workflow.md),
   [reference](references/design-reference.md),
-  [flow](references/design-flow.md).
+  [flow](references/design-flow.md),
+  [principle](references/design-principle.md).
 
 ## Completion
 

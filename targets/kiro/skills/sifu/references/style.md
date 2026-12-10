@@ -27,7 +27,9 @@ effectiveness. Supplements `authoring.md`.
 
 04. (rule: STY-1-4, severity: 80) Constraints MUST use RFC 2119 keywords (MUST,
     SHOULD, MAY, MUST NOT) and negative constraints MUST carry a "because
-    \[reason\]" clause. (check:
+    \[reason\]" clause. Skills with `type: principle` are exempt in
+    SKILL.md, because they state one rule in natural language
+    (`principle-conventions.md`). (check:
     `autochecks/authoring.py:rule_5_4_constraints_form`)
 
 05. (rule: STY-1-5, severity: 65) SQL queries MUST live in `references/`,
@@ -78,6 +80,16 @@ effectiveness. Supplements `authoring.md`.
     code; orphan files MUST be deleted, because they signal incomplete refactors
     or dead code that confuses reviewers. (check:
     `autochecks/authoring.py:rule_5_15_no_orphans`)
+
+16. (rule: STY-1-16, severity: 70) The paragraph under the SKILL.md H1 MUST
+    say in 1-2 sentences what the skill is for, plus its one extension point
+    if it has one. It MUST NOT summarise steps or mechanisms, because the
+    steps and invariants carry them and a narrated intro drifts from them.
+
+17. (rule: STY-1-17, severity: 50) SKILL.md SHOULD NOT have a `##
+    Dependencies` section, because the Aliases block and the steps already
+    name every skill and tool it uses, and a separate list drifts. (check:
+    `autochecks/authoring.py:rule_5_17_no_dependencies_section`)
 
 ## 2. Handle Policy
 

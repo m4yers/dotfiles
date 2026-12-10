@@ -11,11 +11,15 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import List
+from typing import List, Tuple
 
 from sifu.autochecks._helpers import (
     ALIAS_PATTERN, Finding, MIN_PROSE_FILL, TRIGGER_PATTERNS, VALID_TYPES, is_prose, rule,
 )
+
+# 200 chars: one purpose clause plus one `Use when` clause; every
+# description loads into each session's catalog.
+DESCRIPTION_MAX = 200
 
 # ---------------------------------------------------------------------------
 # §1 Directory Structure
@@ -93,6 +97,20 @@ def rule_5_3_no_readme(skill_dir: Path) -> List[Finding]:
     return []
 
 
+@rule('STY-1-17')
+def rule_5_17_no_dependencies_section(
+    headings: List[Tuple[int, int, str]],
+) -> List[Finding]:
+    """SKILL.md SHOULD NOT have a ``## Dependencies`` section.
+
+    Rule: STY-1-17
+    """
+    return [("SKILL.md", ln,
+             "`## Dependencies` duplicates Aliases and steps — remove it")
+            for ln, lvl, text in headings
+            if lvl == 2 and text.strip() == "Dependencies"]
+
+
 # ---------------------------------------------------------------------------
 # §3 Frontmatter
 # ---------------------------------------------------------------------------
@@ -122,7 +140,8 @@ def rule_3_2_name_format(fields: dict) -> List[Finding]:
 
 @rule('AUT-3-3')
 def rule_3_3_type_values(fields: dict) -> List[Finding]:
-    """``type`` MUST be one of interface | tool | workflow | reference | flow.
+    """``type`` MUST be one of interface | tool | workflow | reference | flow |
+    principle.
 
     Rule: AUT-3-3
     """
@@ -144,7 +163,7 @@ def rule_3_3_type_values(fields: dict) -> List[Finding]:
 
 @rule('AUT-3-4')
 def rule_3_4_description_length(fields: dict) -> List[Finding]:
-    """``description`` MUST be ≤1024 chars and include trigger keywords.
+    """``description`` MUST be ≤200 chars and include trigger keywords.
 
     Rule: AUT-3-4
     """
@@ -156,10 +175,10 @@ def rule_3_4_description_length(fields: dict) -> List[Finding]:
         )
         return findings
     desc, lineno = fields["description"]
-    if len(desc) > 1024:
+    if len(desc) > DESCRIPTION_MAX:
         findings.append(
             ("SKILL.md", lineno,
-             f"description is {len(desc)} chars (max 1024)")
+             f"description is {len(desc)} chars (max {DESCRIPTION_MAX})")
         )
     if not any(p.search(desc) for p in TRIGGER_PATTERNS):
         findings.append(
@@ -199,6 +218,35 @@ def rule_3_5_description_person(fields: dict) -> List[Finding]:
 # §3.6 (single-line frontmatter) is enforced inside parse_frontmatter
 # in _helpers.py — see the YAML-folding and continuation-line checks
 # at lines 79-93 of that module.
+
+
+# ---------------------------------------------------------------------------
+# §9 Trigger Phrase Hygiene (triggers.md)
+# ---------------------------------------------------------------------------
+
+
+@rule('TRG-1-4')
+def rule_9_4_description_names_no_skills(fields: dict) -> List[Finding]:
+    """``description`` MUST NOT name other installed skills.
+
+    Rule: TRG-1-4
+    """
+    # Lazy: find_skill imports this package's helpers.
+    from sifu.tasks import find_skill
+
+    if "description" not in fields:
+        return []
+    desc, lineno = fields["description"]
+    own = fields.get("name", ("",))[0]
+    names = sorted({s["name"] for s in find_skill._scan_landscape()["skills"]
+                    if s["name"] != own})
+    hits = [n for n in names
+            if re.search(rf"(?<![\w/-]){re.escape(n)}(?![\w-])", desc)]
+    if not hits:
+        return []
+    return [("SKILL.md", lineno,
+             f"description names other skills ({', '.join(hits)}) — "
+             f"route by distinct trigger phrases instead")]
 
 
 # ---------------------------------------------------------------------------

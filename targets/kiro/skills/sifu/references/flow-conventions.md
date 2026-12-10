@@ -29,14 +29,17 @@ SKILL.md, executed by the agent, and adaptable while running. Supplements
 ## 2. Structure
 
 1. (rule: FLW-2-1, severity: 70) New flow SKILL.md files MUST be rendered from
-   sifu's `templates/skill/flow.md.j2`. Section order: Dependencies, Parameters,
-   Aliases, Invariants, Workflow, Rules, Completion.
+   sifu's `templates/skill/flow.md.j2`. Section order: Parameters, Aliases,
+   Invariants, Workflow, Completion.
 2. (rule: FLW-2-2, severity: 80) `## Workflow` MUST hold `### Step N: <name>`
    headings, each opening with a one-line goal, then at most 5 sub-steps.
    (check: `autochecks/flow_conventions.py:rule_2_2_workflow_section`)
 3. (rule: FLW-2-3, severity: 80) `## Invariants` MUST list the rules that hold
    across every adaptation, placed above `## Workflow` so they are read first,
-   e.g. "Commit the vault after every journal edit". (check:
+   e.g. "Commit the vault after every journal edit". Every cross-step
+   constraint lives there and step-specific how-to lives in its step; a flow
+   has no `## Rules` section, because two homes for constraints get split
+   arbitrarily. (check:
    `autochecks/flow_conventions.py:rule_2_3_invariants_section`)
 4. (rule: FLW-2-4, severity: 45) Every step SHOULD start with a tiling `activity
    set` naming the step, so the operator can see where the flow is.

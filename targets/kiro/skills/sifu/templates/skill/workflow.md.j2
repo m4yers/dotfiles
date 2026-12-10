@@ -7,13 +7,13 @@
    Variables:
      name, description  — frontmatter (description carries triggers)
      title              — H1
-     intro              — 1-3 sentences
+     intro              — what the skill is for, 1-2 sentences; no step
+                          list or mechanism (STY-1-16)
      prefix             — shell prefix, e.g. "PD"
      shim               — always "LOOM" (loomv2 partials read it)
      skill_name         — kebab name for tiling labels
      location           — namespace under ~/.kiro/skills/, e.g. "home"
      target             — tiling label placeholder, e.g. "<op>"
-     dependencies       — markdown bullets
      parameters         — markdown bullets
      caller_vars        — bash lines setting caller state (e.g. PD_OP=...)
      graph_arg          — e.g. '--graph "graph-$PD_OP.yaml"' or ""
@@ -34,13 +34,6 @@ description: {{ description }}
 # {{ title }}
 
 {{ intro }}
-
-## Dependencies
-
-- `loomv2` — graph execution.
-- `tiling` — activity tracking.
-- `editor` — file and diff display at human gates.
-{{ dependencies }}
 
 ## Parameters
 
