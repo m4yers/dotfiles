@@ -1,23 +1,39 @@
 """findings-merge: contract checks, citation oracle, dedupe, and fix-ladder ordering.
 
 Fails when a finding id or guideline_ids[0] does not match its report's
-guideline, an id repeats, prose lacks a no_check_reason, or a finding has
-neither fix.change nor prose.text.
+guideline, an id repeats, prose lacks a no_check_reason, a finding has
+neither fix.change nor prose.text, or fix.change names no fix.enforced_by
+check without a prose.no_check_reason.
 
 Writes <audit_dir>/findings.json as {"findings": [finding...]}, each
 finding shaped by schemas/finding.yaml.
+
+Compares against the previous run's findings.json from the cache at
+history_key: finding ids are per-run counters, so a finding matches across
+runs on its primary guideline plus any shared evidence file path (line
+numbers ignored). A cache miss yields `baseline: false` and empty new/fixed.
 """
 from __future__ import annotations
 
 import json
 import re
+import subprocess
 from pathlib import Path
 
 from io_types import FindingsMergeInput, FindingsMergeOutput
 
-# 12 = exclusive bound for G01-G11; must match references/guidelines.md and
+# 14 = exclusive bound for G01-G13; must match references/guidelines.md and
 # the report_gNN inputs in findings-merge/io.yaml.
-GUIDELINE_IDS = [f"G{n:02d}" for n in range(1, 12)]
+GUIDELINE_IDS = [f"G{n:02d}" for n in range(1, 14)]
+
+# 10: above ~10 cleanup sites a mechanical transform (codemod or script) is
+# cheaper and safer than agent hand edits; proposal-draft must name one.
+CODEMOD_CLEANUP_THRESHOLD = 10
+
+_CACHE_SH = Path.home() / ".kiro" / "skills" / "home" / "cache" / "scripts" / "cache.sh"
+
+# 30s: one cache read of a findings.json; a hang means the cache is broken.
+CACHE_TIMEOUT_SECONDS = 30
 
 # Fix ladder: code/API changes first, prose-only last. Lower rank sorts first.
 FIX_LADDER = {
@@ -86,6 +102,49 @@ def _dedupe(findings: list[dict]) -> list[dict]:
     return merged
 
 
+def _baseline(history_key: str, cache_mode: str) -> list | None:
+    fix = f"clear the baseline with `{_CACHE_SH} del {history_key}` or rerun with cache_mode=bypass"
+    try:
+        proc = subprocess.run(
+            [str(_CACHE_SH), "get", history_key, "--mode", cache_mode],
+            capture_output=True, text=True, check=True, timeout=CACHE_TIMEOUT_SECONDS,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(
+            f"cache get of findings baseline {history_key} failed (exit {exc.returncode}): "
+            f"{exc.stderr.strip()}; {fix}") from exc
+    if not proc.stdout.strip():
+        return None
+    try:
+        return json.loads(proc.stdout)["findings"]
+    except (json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise RuntimeError(f"cached findings baseline {history_key} is corrupt ({exc!r}); {fix}") from exc
+
+
+def _match_key(f: dict) -> tuple:
+    return (f["guideline_ids"][0], frozenset(e.split(":")[0] for e in f["evidence"]))
+
+
+def _matches(a: tuple, b: tuple) -> bool:
+    return a[0] == b[0] and bool(a[1] & b[1])
+
+
+def _trend(findings: list[dict], previous: list | None) -> dict:
+    if previous is None:
+        return {"baseline": False, "new": [], "fixed": [], "unchanged": []}
+    prev_keys = [_match_key(f) for f in previous]
+    cur_keys = [_match_key(f) for f in findings]
+    new, unchanged = [], []
+    for f, key in zip(findings, cur_keys):
+        (unchanged if any(_matches(key, k) for k in prev_keys) else new).append(f["id"])
+    fixed = [
+        {"title": f["title"], "guideline_id": f["guideline_ids"][0], "evidence": f["evidence"]}
+        for f, key in zip(previous, prev_keys)
+        if not any(_matches(key, k) for k in cur_keys)
+    ]
+    return {"baseline": True, "new": new, "fixed": fixed, "unchanged": unchanged}
+
+
 def _contract_errors(gid: str, findings: list[dict], seen: set[str]) -> list[str]:
     """Auditor contract checks the schema cannot express; one line per failure."""
     errors = []
@@ -102,6 +161,10 @@ def _contract_errors(gid: str, findings: list[dict], seen: set[str]) -> list[str
             errors.append(f"{gid}: finding {fid} has prose.text but empty prose.no_check_reason")
         if not f["fix"]["change"].strip() and not f["prose"]["text"].strip():
             errors.append(f"{gid}: finding {fid} has neither fix.change nor prose.text")
+        if (f["fix"]["change"].strip() and not f["fix"]["enforced_by"].strip()
+                and not f["prose"]["no_check_reason"].strip()):
+            errors.append(f"{gid}: finding {fid} has fix.change but empty fix.enforced_by "
+                          "and no prose.no_check_reason")
     return errors
 
 
@@ -142,4 +205,9 @@ def findings_merge(inp: FindingsMergeInput) -> FindingsMergeOutput:
         by_guideline=by_guideline,
         dropped_citations=dropped,
         empty_auditors=empty,
+        trend=_trend(findings, _baseline(inp.history_key, inp.cache_mode)),
+        codemod_candidates=[
+            {"finding_id": f["id"], "cleanup_count": len(f["fix"]["cleanup"])}
+            for f in findings if len(f["fix"]["cleanup"]) > CODEMOD_CLEANUP_THRESHOLD
+        ],
     )

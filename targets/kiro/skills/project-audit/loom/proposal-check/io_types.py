@@ -1,16 +1,17 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class ProposalCheckInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     workspace_abs: str
     audit_dir: str
     surface_path: str
     findings_path: str
     proposal: dict
+    codemod_candidates: list
 
     @classmethod
     def from_dict(cls, d: dict) -> "ProposalCheckInput":
@@ -20,6 +21,7 @@ class ProposalCheckInput:
             surface_path=d["surface_path"],
             findings_path=d["findings_path"],
             proposal=d["proposal"],
+            codemod_candidates=d["codemod_candidates"],
         )
 
     def to_dict(self) -> dict:
@@ -29,12 +31,13 @@ class ProposalCheckInput:
         out["surface_path"] = self.surface_path
         out["findings_path"] = self.findings_path
         out["proposal"] = self.proposal
+        out["codemod_candidates"] = self.codemod_candidates
         return out
 
 
 @dataclass
 class ProposalCheckOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     patch_path: str
     files_changed: int
     lines_added: int

@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -137,7 +137,37 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11]
+    report_g12:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    report_g13:
+      type: object
+      additionalProperties: false
+      required: [guideline_id, adherence, summary, findings]
+      properties:
+        guideline_id: {type: string}
+        adherence: {type: integer}
+        summary: {type: string}
+        findings:
+          type: array
+          items:
+            $ref: ../../schemas/finding.yaml
+    history_key:
+      type: string
+      description: ingest-input cache key of the previous run's findings.json.
+    cache_mode:
+      type: string
+      enum: [read-write, read-only, write-only, bypass]
+  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11, report_g12, report_g13, history_key, cache_mode]
 output:
   type: object
   additionalProperties: false
@@ -177,4 +207,44 @@ output:
       type: array
       items: {type: string}
       description: Guideline ids whose auditor returned neither a summary nor findings.
-  required: [findings_path, total, by_severity, by_guideline, dropped_citations, empty_auditors]
+    trend:
+      type: object
+      additionalProperties: false
+      required: [baseline, new, fixed, unchanged]
+      description: Findings against the previous run's cached findings.json; new/fixed empty when baseline is false.
+      properties:
+        baseline:
+          type: boolean
+          description: False when no previous run was cached for this workspace.
+        new:
+          type: array
+          items: {type: string}
+          description: Current finding ids with no match in the previous run.
+        fixed:
+          type: array
+          description: Previous findings with no match in this run.
+          items:
+            type: object
+            additionalProperties: false
+            required: [title, guideline_id, evidence]
+            properties:
+              title: {type: string}
+              guideline_id: {type: string}
+              evidence:
+                type: array
+                items: {type: string}
+        unchanged:
+          type: array
+          items: {type: string}
+          description: Current finding ids that match a previous finding.
+    codemod_candidates:
+      type: array
+      description: Findings whose fix.cleanup exceeds CODEMOD_CLEANUP_THRESHOLD sites.
+      items:
+        type: object
+        additionalProperties: false
+        required: [finding_id, cleanup_count]
+        properties:
+          finding_id: {type: string}
+          cleanup_count: {type: integer}
+  required: [findings_path, total, by_severity, by_guideline, dropped_citations, empty_auditors, trend, codemod_candidates]

@@ -1,11 +1,11 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class FindingsMergeInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     workspace_abs: str
     audit_dir: str
     report_g01: dict
@@ -19,6 +19,10 @@ class FindingsMergeInput:
     report_g09: dict
     report_g10: dict
     report_g11: dict
+    report_g12: dict
+    report_g13: dict
+    history_key: str
+    cache_mode: str
 
     @classmethod
     def from_dict(cls, d: dict) -> "FindingsMergeInput":
@@ -36,6 +40,10 @@ class FindingsMergeInput:
             report_g09=d["report_g09"],
             report_g10=d["report_g10"],
             report_g11=d["report_g11"],
+            report_g12=d["report_g12"],
+            report_g13=d["report_g13"],
+            history_key=d["history_key"],
+            cache_mode=d["cache_mode"],
         )
 
     def to_dict(self) -> dict:
@@ -53,18 +61,24 @@ class FindingsMergeInput:
         out["report_g09"] = self.report_g09
         out["report_g10"] = self.report_g10
         out["report_g11"] = self.report_g11
+        out["report_g12"] = self.report_g12
+        out["report_g13"] = self.report_g13
+        out["history_key"] = self.history_key
+        out["cache_mode"] = self.cache_mode
         return out
 
 
 @dataclass
 class FindingsMergeOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     findings_path: str
     total: int
     by_severity: dict
     by_guideline: list
     dropped_citations: list
     empty_auditors: list
+    trend: dict
+    codemod_candidates: list
 
     @classmethod
     def from_dict(cls, d: dict) -> "FindingsMergeOutput":
@@ -75,6 +89,8 @@ class FindingsMergeOutput:
             by_guideline=d["by_guideline"],
             dropped_citations=d["dropped_citations"],
             empty_auditors=d["empty_auditors"],
+            trend=d["trend"],
+            codemod_candidates=d["codemod_candidates"],
         )
 
     def to_dict(self) -> dict:
@@ -85,4 +101,6 @@ class FindingsMergeOutput:
         out["by_guideline"] = self.by_guideline
         out["dropped_citations"] = self.dropped_citations
         out["empty_auditors"] = self.empty_auditors
+        out["trend"] = self.trend
+        out["codemod_candidates"] = self.codemod_candidates
         return out

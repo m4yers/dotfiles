@@ -2,15 +2,60 @@
     Variables: workspace_abs, head, languages, build_system, test_system,
     surface_counts, comment_stats, by_guideline, groups[{kind, findings}],
     prose_only, dismissed, proposals, patch_path, issues,
-    dropped_citations, empty_auditors. -#}
+    dropped_citations, empty_auditors, clusters[{cause, finding_ids, fix}],
+    mechanisms{finding_id: {mechanism, tool, command}},
+    trend{baseline, new, fixed, unchanged}, skill_files, risk_zone_paths,
+    largest_files, scan_warnings[{path, reason}],
+    trust{level, name, merge_ok, human_required, verdict}. -#}
 # Project audit: `{{ workspace_abs }}`
 
 - HEAD: `{{ head or "(not a git repository)" }}`
 - Build / test: `{{ build_system or "unknown" }}` / `{{ test_system or "unknown" }}`
 - Languages: {% for l in languages[:5] %}{{ l.language if l is mapping and l.language is defined else l }}{% if not loop.last %}, {% endif %}{% endfor %}
 
-- Surface: {{ surface_counts.instruction_files }} instruction files, {{ surface_counts.lint_configs }} lint configs, {{ surface_counts.dep_rule_configs }} dependency-rule configs, {{ surface_counts.ci_files }} CI files, {{ surface_counts.verification_tools }} verification tools, {{ surface_counts.cli_entrypoints }} CLI entrypoints, {{ surface_counts.feature_map_paths }} feature-map candidates
+- Surface: {{ surface_counts.instruction_files }} instruction files, {{ surface_counts.lint_configs }} lint configs, {{ surface_counts.dep_rule_configs }} dependency-rule configs, {{ surface_counts.ci_files }} CI files, {{ surface_counts.verification_tools }} verification tools, {{ surface_counts.cli_entrypoints }} CLI entrypoints, {{ surface_counts.feature_map_paths }} feature-map candidates, {{ surface_counts.skill_files }} repo skills, {{ surface_counts.self_verification_tools }} self-verification tools, {{ surface_counts.intent_doc_paths }} intent docs, {{ surface_counts.risk_zone_paths }} risk zones
+- Tests: {{ surface_counts.no_assert_files }} without assertions, {{ surface_counts.snapshot_only_files }} snapshot-only
+{% set recipe_skills = skill_files | selectattr("script_count", "equalto", 0) | selectattr("inline_command_blocks") | list %}
+{% if recipe_skills %}
+- Skills with inline recipes and no scripts: {% for s in recipe_skills %}`{{ s.path }}` ({{ s.inline_command_blocks }} blocks){% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endif %}
+{% if largest_files %}
+- Largest file: `{{ largest_files[0].path }}` ({{ largest_files[0].lines }} lines)
+{% endif %}
 - Comments: {{ comment_stats.comment_lines }} comment / {{ comment_stats.code_lines }} code lines, {{ comment_stats.workaround_markers }} workaround markers
+{% if scan_warnings %}
+- Scan skipped {{ scan_warnings | length }} files: {% for w in scan_warnings %}`{{ w.path }}` ({{ w.reason }}){% if not loop.last %}, {% endif %}{% endfor %}
+
+{% endif %}
+
+## Root causes
+
+{% for c in clusters %}
+- **{{ c.cause }}** ({{ c.finding_ids | join(", ") }}): {{ c.fix }}
+{% else %}
+No root cause shared across findings.
+{% endfor %}
+
+## Autonomy verdict
+
+- Trust level: {{ trust.level }} ({{ trust.name }})
+- Merge-ok areas: {% for a in trust.merge_ok %}`{{ a }}`{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
+
+- Human-required areas: {% for z in risk_zone_paths %}`{{ z.path }}` ({{ z.kind }}){% if not loop.last %}, {% endif %}{% else %}none listed{% endfor %}
+
+- {{ trust.verdict }}
+
+## Trend
+
+{% if trend.baseline %}
+- New: {{ trend.new | join(", ") if trend.new else "none" }}
+- Fixed: {% for f in trend.fixed %}{{ f.guideline_id }} {{ f.title }}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}
+
+- Unchanged: {{ trend.unchanged | join(", ") if trend.unchanged else "none" }}
+{% else %}
+No baseline: no previous accepted run is cached for this workspace.
+{% endif %}
 
 ## Scoreboard
 
@@ -37,6 +82,9 @@
 {% if f.fix.cleanup %}
 - Cleanup: {% for c in f.fix.cleanup %}`{{ c }}`{% if not loop.last %}, {% endif %}{% endfor %}
 
+{% endif %}
+{% if f.id in mechanisms %}
+- Cleanup mechanism: {{ mechanisms[f.id].mechanism }} via `{{ mechanisms[f.id].tool }}`: `{{ mechanisms[f.id].command }}`
 {% endif %}
 {% if f.prose.text %}
 - AGENTS.md (`{{ f.prose.scope or "." }}`): {{ f.prose.text }} — no check because {{ f.prose.no_check_reason }}

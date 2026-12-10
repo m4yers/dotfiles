@@ -1,6 +1,6 @@
 # ============================================================
 # project-audit: ingest -> project-overview (subgraph, m scale) and
-# surface scan in parallel -> 11 audit-guideline instances (ref) ->
+# surface scan in parallel -> 13 audit-guideline instances (ref) ->
 # findings-merge -> revise loop (proposal-draft header, gate-latch
 # latch, fuel 3) -> publish-output (suggest-only guard). Validate:
 #   $LOOM validate <skill-root> --graph <abs>/loom/graph.yaml
@@ -8,7 +8,7 @@
 tasks:
 - id: ingest-input
   kind: tool
-  version: 1
+  version: 2
 - id: workspace-overview
   kind: subgraph
   version: 1
@@ -23,7 +23,7 @@ tasks:
     cache_mode: ${task:ingest-input:cache_mode}
 - id: scan-agent-surface
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   input:
@@ -31,7 +31,7 @@ tasks:
     audit_dir: ${task:ingest-input:audit_dir}
 - id: audit-guideline-g01
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -54,7 +54,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g02
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -77,7 +77,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g03
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -100,7 +100,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g04
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -123,7 +123,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g05
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -146,7 +146,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g06
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -169,7 +169,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g07
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -192,7 +192,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g08
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -215,7 +215,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g09
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -238,7 +238,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g10
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -261,7 +261,7 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: audit-guideline-g11
   kind: agent
-  version: 1
+  version: 2
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -282,9 +282,55 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g12
+  kind: agent
+  version: 2
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G12
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
+- id: audit-guideline-g13
+  kind: agent
+  version: 2
+  ref: audit-guideline
+  depends_on_all:
+  - ingest-input
+  - workspace-overview
+  - scan-agent-surface
+  input:
+    guideline_id: G13
+    workspace_abs: ${task:ingest-input:workspace_abs}
+    surface_path: ${task:scan-agent-surface:surface_path}
+    languages: ${task:workspace-overview:languages}
+    top_dirs: ${task:workspace-overview:top_dirs}
+    entrypoints: ${task:workspace-overview:entrypoints}
+    dependencies: ${task:workspace-overview:dependencies}
+    build_system: ${task:workspace-overview:build_system}
+    test_system: ${task:workspace-overview:test_system}
+    fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
+    fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
+    domains: ${task:workspace-overview:domains}
+    summaries_store: ${task:workspace-overview:summaries_store}
+    summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: findings-merge
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - audit-guideline-g01
@@ -298,6 +344,8 @@ tasks:
   - audit-guideline-g09
   - audit-guideline-g10
   - audit-guideline-g11
+  - audit-guideline-g12
+  - audit-guideline-g13
   input:
     workspace_abs: ${task:ingest-input:workspace_abs}
     audit_dir: ${task:ingest-input:audit_dir}
@@ -312,9 +360,13 @@ tasks:
     report_g09: ${task:audit-guideline-g09}
     report_g10: ${task:audit-guideline-g10}
     report_g11: ${task:audit-guideline-g11}
+    report_g12: ${task:audit-guideline-g12}
+    report_g13: ${task:audit-guideline-g13}
+    history_key: ${task:ingest-input:history_key}
+    cache_mode: ${task:ingest-input:cache_mode}
 - id: proposal-draft
   kind: agent
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - findings-merge
@@ -325,11 +377,12 @@ tasks:
     findings_path: ${task:findings-merge:findings_path}
     surface_path: ${task:scan-agent-surface:surface_path}
     instruction_files: ${task:scan-agent-surface:instruction_files}
+    codemod_candidates: ${task:findings-merge:codemod_candidates}
     prior_gate: ${task:gate-latch@prev}
     prior_check: ${task:proposal-check@prev}
 - id: proposal-check
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - proposal-draft
   input:
@@ -338,9 +391,10 @@ tasks:
     surface_path: ${task:scan-agent-surface:surface_path}
     findings_path: ${task:findings-merge:findings_path}
     proposal: ${task:proposal-draft}
+    codemod_candidates: ${task:findings-merge:codemod_candidates}
 - id: report-render
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - proposal-check
   input:
@@ -358,6 +412,8 @@ tasks:
     languages: ${task:workspace-overview:languages}
     build_system: ${task:workspace-overview:build_system}
     test_system: ${task:workspace-overview:test_system}
+    trend: ${task:findings-merge:trend}
+    top_dirs: ${task:workspace-overview:top_dirs}
 - id: audit-gate
   kind: human
   version: 1
@@ -382,7 +438,7 @@ tasks:
     finding_count: ${task:report-render:finding_count}
 - id: publish-output
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - gate-latch
   - ingest-input
@@ -395,6 +451,12 @@ tasks:
     patch_path: ${task:gate-latch:patch_path}
     proposed_dir: ${task:gate-latch:proposed_dir}
     finding_count: ${task:gate-latch:finding_count}
+    findings_path: ${task:findings-merge:findings_path}
+    history_key: ${task:ingest-input:history_key}
+    cache_mode: ${task:ingest-input:cache_mode}
+    issues: ${task:proposal-check:issues}
+    empty_auditors: ${task:findings-merge:empty_auditors}
+    summaries_total: ${task:workspace-overview:summaries_total}
 latches:
 - task: gate-latch
   header: proposal-draft

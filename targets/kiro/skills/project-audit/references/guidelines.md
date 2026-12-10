@@ -20,6 +20,9 @@ every claim.
 - [G09 Layered verification](#g09-layered-verification)
 - [G10 Review verification artifacts](#g10-review-verification-artifacts)
 - [G11 Inner loop first](#g11-inner-loop-first)
+- [G12 Agent self-verification](#g12-agent-self-verification)
+- [G13 Risk zones are explicit](#g13-risk-zones-are-explicit)
+- [Trust ladder](#trust-ladder)
 
 ## Fix ladder
 
@@ -89,10 +92,14 @@ example of a banned pattern is a template for the next hundred.
   `@SuppressWarnings`) and their counts.
 - Baseline or allowlist files that grandfather violations.
 - Dead code, duplicated helpers, two ways to do one thing.
+- `surface.json` `largest_files[]` (top 20 source files by line count): files
+  over ~1000 lines are god-file candidates that agents extend instead of
+  splitting.
 
 **Deterministic fixes.** Enable the lint rule repository-wide; remove the
 existing violations listed in `fix.cleanup`; shrink baselines to zero; fail
-CI on new suppressions.
+CI on new suppressions. Split each god file by feature into one directory
+per feature (G04).
 
 **What stays prose.** Nothing for a ban; a ban in prose alone is a G02
 finding.
@@ -221,10 +228,17 @@ output verifies its own work instead of guessing.
   `fallback_test_cmd`.
 - One-off scripts without tests; scripts that print unstructured logs only.
 - Instruction-file rules describing multi-step manual command sequences.
+- `surface.json` `skill_files[]` (repo skills under `.kiro/skills`,
+  `.claude/skills`, `.cursor/skills`, plugin dirs): a skill with many
+  `inline_command_blocks` and `script_count == 0` holds inline recipes that
+  should be a script; `duplicate_script_names` across skills signal ad hoc
+  scripts that should be one shared skill script.
 
 **Deterministic fixes.** Wrap repeated command sequences in one CLI with
 named subcommands; add tests for the CLI; emit JSON or another structured
-format; point instruction files at the CLI.
+format; point instruction files at the CLI. Move deterministic skill steps
+into scripts or CLIs and leave judgment and workflow in SKILL.md; skills
+encode workflow, not implementation detail.
 
 **What stays prose.** When to use which CLI if the choice needs judgment.
 
@@ -235,24 +249,34 @@ run, test, and inspection with structured output.
 ## G08 Feature map
 
 **Statement.** Keep a feature map: a maintained list of the system's
-features, the names used for them, and where each lives in the code.
+features, the names used for them, and where each lives in the code. Keep
+the intent behind it written down too: principles, non-goals, roadmap,
+deprecations, and success metrics.
 
 **Why it helps agents.** Shared vocabulary lets an agent map a user's words
-to the right code without searching the whole tree.
+to the right code without searching the whole tree. Written intent lets a
+review agent judge a change against product goals and planned deprecations.
 
 **Evidence signals.**
 - `feature_map_paths` in `surface.json`; architecture or features docs.
 - Domains from the overview with no mapping to directories.
 - The same concept named differently across directories.
+- `surface.json` `intent_doc_paths[]` (principles, non-goals, roadmap,
+  deprecation plans, KPIs, PRDs, ADRs) and their `referenced_from`
+  (instruction files that link them); an intent doc no instruction file
+  links is invisible to agents.
 
 **Deterministic fixes.** Add a feature map file with feature name, owning
 paths, and entrypoints; add a check that every listed path exists and every
-top-level feature directory is listed.
+top-level feature directory is listed. Add an intent doc and link it from
+AGENTS.md so review agents read product goals and deprecations.
 
-**What stays prose.** Feature descriptions and the vocabulary itself.
+**What stays prose.** Feature descriptions, the vocabulary itself, and the
+intent docs' content.
 
 **Rubric.** 0: no map. 1: stale or partial architecture doc. 2: current map
-without a check. 3: current map validated by a check.
+without a check. 3: current map validated by a check, plus intent docs
+referenced from AGENTS.md.
 
 ## G09 Layered verification
 
@@ -269,9 +293,15 @@ agents produce, which example tests often miss.
   checkers, provers).
 - Parsers, serialisers, state machines, concurrency code, and money or
   security logic with only example tests.
+- `surface.json` `test_smells.no_assert_files[]` and
+  `test_smells.snapshot_only_files[]`; also grep for tests asserting a
+  mock's own return value. These are tautological tests that pass whatever
+  the code does.
 
 **Deterministic fixes.** Add property-based tests for round-trips and
 invariants; add a model for the riskiest protocol; wire them into CI.
+Delete tautological tests or rewrite them against real behaviour; add a
+lint (e.g. require-assertions rules) where the language has one.
 
 **What stays prose.** Which modules warrant which layer, if not obvious from
 structure.
@@ -326,3 +356,68 @@ the same command; split slow suites behind an explicit target.
 **Rubric.** 0: no local command for the checks CI runs. 1: local commands
 exist but differ from CI. 2: one local command, slow. 3: one fast local
 command that CI also runs.
+
+## G12 Agent self-verification
+
+**Statement.** An agent can run each app like a user, observe the result,
+and score it.
+
+**Why it helps agents.** An agent that can drive the app and read a score
+checks its own change end to end instead of stopping at "tests pass".
+
+**Evidence signals.**
+- `surface.json` `self_verification_tools[]` (playwright, cypress,
+  puppeteer, selenium, CDP, simulators, pytest-benchmark, criterion,
+  hyperfine, profilers and tracers).
+- `skill_files[]` entries named verify or verification.
+- Benchmark scripts that emit JSON output.
+
+**Deterministic fixes.** Add one verification CLI or skill per app that
+starts it, exercises a flow, and emits structured results; add a scored
+metric for performance-sensitive paths.
+
+**What stays prose.** Which flows matter most.
+
+**Rubric.** 0: nothing agent-runnable. 1: manual or ad hoc verification.
+2: an entry point for the main app, with unstructured output or no metric.
+3: every app has a maintained entry point with structured output and a
+scored metric.
+
+## G13 Risk zones are explicit
+
+**Statement.** One-way-door paths (data loss, migrations, infra, deploy,
+databases) are listed and gated; two-way-door paths are open to autonomous
+merge and sampled afterwards.
+
+**Why it helps agents.** An agent can move fast where mistakes are cheap to
+undo only when the expensive places are named and enforced.
+
+**Evidence signals.**
+- `surface.json` `risk_zone_paths[]` (CODEOWNERS, `migrations/`, `deploy/`,
+  `infra/`, `terraform/`, `cdk/`, `k8s/`, `helm/`).
+- Protected-path rules in repository or CI config.
+- Whether `ci_files[].commands` treat those paths differently.
+
+**Deterministic fixes.** Add CODEOWNERS or a path list for the one-way
+areas, plus a CI check requiring human approval when a PR touches them.
+
+**What stays prose.** Why an area is one-way, when that is not obvious from
+its path.
+
+**Rubric.** 0: no distinction between one-way and two-way paths. 1: risky
+paths exist but are not listed. 2: listed, not enforced. 3: listed and
+enforced, everything else open to autonomous merge.
+
+## Trust ladder
+
+The report maps adherence scores to the autonomy an agent can safely get.
+Each level needs every minimum below it as well; report-render picks the
+highest level whose minima all hold.
+
+1. Read-only: the default; no minimum.
+2. Act on tasks: G07, G11, G12 >= 2.
+3. Own an outcome: additionally G01, G09, G10 >= 2.
+4. Merge own PRs: additionally G11, G12 >= 3 and G13 >= 2.
+
+Merge autonomy applies only outside G13 one-way paths; those keep a human
+reviewer at every level.

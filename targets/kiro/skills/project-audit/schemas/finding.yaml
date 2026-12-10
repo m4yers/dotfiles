@@ -7,14 +7,14 @@ required: [id, guideline_ids, title, severity, evidence, problem, fix, prose]
 properties:
   id:
     type: string
-    pattern: "^G(0[1-9]|1[01])-[0-9]+$"
+    pattern: "^G(0[1-9]|1[0-3])-[0-9]+$"
     description: Guideline id plus a per-auditor counter, e.g. G03-1.
   guideline_ids:
     type: array
     minItems: 1
     items:
       type: string
-      pattern: "^G(0[1-9]|1[01])$"
+      pattern: "^G(0[1-9]|1[0-3])$"
     description: Guidelines the finding violates; findings-merge unions them on dedupe.
   title: {type: string, minLength: 1}
   severity:

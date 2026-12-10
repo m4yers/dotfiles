@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -13,8 +13,26 @@ input:
     patch_path: {type: string}
     proposed_dir: {type: string}
     finding_count: {type: integer}
+    findings_path: {type: string}
+    history_key:
+      type: string
+      description: ingest-input cache key the accepted findings.json is saved under.
+    cache_mode:
+      type: string
+      enum: [read-write, read-only, write-only, bypass]
+    issues:
+      type: array
+      items: {type: string}
+      description: proposal-check issues of the final round.
+    empty_auditors:
+      type: array
+      items: {type: string}
+      description: findings-merge empty_auditors.
+    summaries_total:
+      type: integer
+      description: workspace-overview file summaries available; 0 means the summaries were empty.
     __loom: {}
-  required: [workspace_abs, workspace_fingerprint, verdict, note, report_path, patch_path, proposed_dir, finding_count, __loom]
+  required: [workspace_abs, workspace_fingerprint, verdict, note, report_path, patch_path, proposed_dir, finding_count, findings_path, history_key, cache_mode, issues, empty_auditors, summaries_total, __loom]
 output:
   type: object
   additionalProperties: false
@@ -35,4 +53,18 @@ output:
     workspace_unchanged:
       type: boolean
       description: Always true on success; a changed workspace fails the task.
-  required: [report_path, patch_path, proposed_dir, verdict, finding_count, rounds, gate_exhausted, workspace_unchanged]
+    baseline_saved:
+      type: boolean
+      description: True when an accepted run wrote findings.json to the cache as the next baseline.
+    status:
+      type: string
+      enum: [DONE, DONE_WITH_CONCERNS, BLOCKED]
+      description: >-
+        Run status per SKILL.md Completion: BLOCKED when gate_exhausted;
+        DONE_WITH_CONCERNS when empty_auditors is non-empty or summaries_total
+        is 0; DONE otherwise.
+    issues:
+      type: array
+      items: {type: string}
+      description: proposal-check issues the user accepted; listed with DONE.
+  required: [report_path, patch_path, proposed_dir, verdict, finding_count, rounds, gate_exhausted, workspace_unchanged, baseline_saved, status, issues]

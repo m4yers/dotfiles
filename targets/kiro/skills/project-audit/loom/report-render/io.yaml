@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -30,7 +30,13 @@ input:
     languages: {type: array}
     build_system: {type: string}
     test_system: {type: string}
-  required: [workspace_abs, audit_dir, findings_path, surface_path, by_guideline, dropped_citations, empty_auditors, proposal, patch_path, issues, comment_stats, languages, build_system, test_system]
+    trend:
+      type: object
+      description: findings-merge trend ({baseline, new, fixed, unchanged}).
+    top_dirs:
+      type: array
+      description: workspace-overview top_dirs ({path, files, bytes}); areas for the merge-ok verdict.
+  required: [workspace_abs, audit_dir, findings_path, surface_path, by_guideline, dropped_citations, empty_auditors, proposal, patch_path, issues, comment_stats, languages, build_system, test_system, trend, top_dirs]
 output:
   type: object
   additionalProperties: false

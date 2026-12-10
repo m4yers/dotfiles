@@ -1,12 +1,12 @@
 ---
 name: project-audit
 type: workflow
-description: Audits the current repository for how well coding agents can understand and operate it, and proposes code, lint, verification, and tighter AGENTS.md changes that enforce agent-friendly structure. Use when the user says "project audit", "audit this project", "agent-ready review", or "tighten AGENTS.md". Do NOT use for reviewing a diff or CR — use cr-review instead. Do NOT use for workspace intelligence alone — use project-overview instead. Do NOT use for designing a feature — use project-design instead.
+description: Audits the current repository for how well coding agents can understand and operate it, and proposes code, lint, verification, and tighter AGENTS.md changes that enforce agent-friendly structure. Use when the user says "project audit", "audit this project", "agent-ready review", or "tighten AGENTS.md". Do NOT use for reviewing a diff or CR — use code-review for Gerrit CRs or crux-code-reviews for CRUX instead. Do NOT use for workspace intelligence alone — use project-overview instead. Do NOT use for designing a feature — use project-design instead.
 ---
 
 # Project Audit
 
-Audits a repository against eleven agent-ready guidelines and proposes the smallest code, lint, dependency-rule, verification, and CLI changes that enforce them, plus a tighter AGENTS.md set. The run is suggest-only: every artefact lands under `<workdir>/audit/` and the workspace is never modified.
+Audits a repository against thirteen agent-ready guidelines and proposes the smallest code, lint, dependency-rule, verification, and CLI changes that enforce them, plus a tighter AGENTS.md set. The run is suggest-only: every artefact lands under `<workdir>/audit/` and the workspace is never modified.
 
 ## Dependencies
 
@@ -16,14 +16,16 @@ Audits a repository against eleven agent-ready guidelines and proposes the small
 - `project-overview` — workspace intelligence, embedded as a subgraph.
 - `template` — renders `report.md`.
 - `secure-llm` — security frame for prompts that read workspace files.
+- `cache` — cross-run findings baseline keyed by workspace, read by findings-merge and written by publish-output.
 
 ## Parameters
 
 - **workspace** (default: current directory): repository to audit; canonicalised to an absolute path.
-- **cache-mode** (default `read-write`): `read-write`, `read-only`, `write-only`, or `bypass`; passed to project-overview.
+- **cache-mode** (default `read-write`): `read-write`, `read-only`, `write-only`, or `bypass`; passed to project-overview and to the findings baseline cache.
 - **build-system** / **test-system** (default empty): overrides passed to project-overview.
 
-Outputs land in `<workdir>/audit/`: `report.md`, `agents-md.patch`, `proposed/`, `findings.json`, `surface.json`.
+Outputs land in `<workdir>/audit/`: `report.md`, `agents-md.patch`,
+`proposed/`, `findings.json`, `surface.json`.
 
 ## Rules
 
@@ -32,16 +34,21 @@ Outputs land in `<workdir>/audit/`: `report.md`, `agents-md.patch`, `proposed/`,
    Two or more agent tasks MUST go to parallel sub-agents.
 2. Human gates MUST be driven by the user; never auto-complete them.
 3. A failed task aborts the run; report BLOCKED with `error_path`, do not
-   re-run it.
+   re-run it. A dispatched agent task whose output is empty or fails
+   `check-output.sh` is not failed yet: re-dispatch it once (Rule 10).
 4. The workflow MUST NOT modify the audited workspace, because the skill is suggest-only; `publish-output` compares workspace fingerprints and fails on any change.
 5. Every finding MUST cite `path:line` evidence; `findings-merge` drops citations that do not resolve.
 6. Each finding MUST name the deterministic fix and the check that enforces it before any AGENTS.md prose; prose needs a `no_check_reason`.
-7. The guideline set lives only in [references/guidelines.md](references/guidelines.md). Skill files cite only references/guidelines.md, because the set is self-contained.
-8. Auditors read the workspace directly with grep and file reads and MUST NOT spawn sub-agents, because each auditor is already one parallel workstream. The 11 `audit-guideline-*` tasks surface in one ready batch and MUST be dispatched in parallel.
+7. Read [references/guidelines.md](references/guidelines.md) for guideline
+   definitions; cite no other source.
+8. Auditors MUST read the workspace themselves with grep and file reads, because each auditor is already one parallel workstream. The 13 `audit-guideline-*` tasks surface in one ready batch and MUST be dispatched in parallel.
 9. Proposals are the smallest change that enforces a guideline; no speculative abstractions.
-10. `runtime complete` MUST run in a separate tool turn after confirming
-    `output_path` holds the required keys; poll pending outputs every 5
-    minutes.
+10. `runtime complete` MUST run in a separate tool turn after
+    `$PA_ROOT/scripts/check-output.sh "$PA_WD" <task-address>` exits 0.
+    Poll pending outputs every 5 minutes; after 6 polls (30 minutes)
+    without a passing check, stop and report BLOCKED naming the task
+    address and `output_path`. An empty or failing output gets one
+    re-dispatch; a second failure is BLOCKED.
 
 ## Workflow
 
@@ -76,20 +83,27 @@ Outputs land in `<workdir>/audit/`: `report.md`, `agents-md.patch`, `proposed/`,
 
 ### Step 2: Drive the loop
 
-
 1. Set tiling activity:
    ```bash
    $PA_TILING activity set "project-audit(<workspace>): Drive the loop"
    ```
-2. Run `$PA_LOOM runtime next "$PA_WD"` and parse the YAML response
-   (shape: loomv2 `schemas/next.yaml`).
+2. Get the next batch and parse the YAML response (shape: loomv2
+   `schemas/next.yaml`):
+   ```bash
+   $PA_LOOM runtime next "$PA_WD"
+   ```
 3. If the command exits non-zero: BLOCKED; stderr carries
    `{failed_task, error_path}`. If `done: true`: go to Step 3.
-4. `kind: agent` entries in `ready[]`: see the agent-dispatch helper.
-   `kind: human` entries: see the human-gate helper.
-5. Complete each entry separately (Rule 10):
-   `$PA_LOOM runtime complete "$PA_WD" <task-address>`, then repeat from
-   sub-step 2.
+4. Dispatch every `kind: agent` entry in `ready[]` in parallel per the
+   agent-dispatch helper; these are independent sub-agent calls and MUST
+   NOT be serialized.
+5. Drive every `kind: human` entry in `ready[]` sequentially, after the
+   agent dispatches, per the human-gate helper.
+6. Complete each entry in its own tool turn (Rule 10), then repeat from
+   sub-step 2:
+   ```bash
+   $PA_LOOM runtime complete "$PA_WD" <task-address>
+   ```
 
 ### Step 3: Finish
 
@@ -97,7 +111,8 @@ Outputs land in `<workdir>/audit/`: `report.md`, `agents-md.patch`, `proposed/`,
    ```bash
    $PA_TILING activity set "project-audit(<workspace>): Done"
    ```
-2. Report the status per [Completion](#completion).
+2. Report the `status` field of the `publish-output` output per
+   [Completion](#completion); with `DONE`, list its `issues`.
 
 
 ## Helper: Dispatch agent task
@@ -116,57 +131,55 @@ The sub-agent's `prompt_template` should instruct it to `fs_read` the
 task prompt says so.
 
 Complete the task in a later tool turn than the dispatch: wait for the
-sub-agent result, `fs_read` the `output_path` and confirm it holds every
-`output.required` key, then call
-`$PA_LOOM runtime complete "$PA_WD" "<task-address>"`. If the output is
-empty or missing `output.required` keys, re-dispatch once; if it still
-fails, stop and report BLOCKED with the task address.
+sub-agent result, run
+`$PA_ROOT/scripts/check-output.sh "$PA_WD" "<task-address>"`, and on exit 0
+call `$PA_LOOM runtime complete "$PA_WD" "<task-address>"`. On a non-zero
+exit, re-dispatch or report BLOCKED per Rule 10.
+
+The `check-output.sh` runs have no dependencies; run them for all pending
+tasks in one parallel batch, then complete each task in separate turns.
 
 Dispatch independent entries in parallel via the `subagent` `stages`
 array with no `depends_on`; complete them afterwards, one `complete`
 per returned result.
 
 Poll every dispatched entry until it completes; a completion notice
-can be lost. Re-check each pending `output_path` every 5 minutes; once
-it holds every `output.required` key, complete the task without
-waiting for the notice. After 6 polls (30 minutes) without the
-required keys, stop and report BLOCKED naming the task address and the
-`output_path` checked.
+can be lost. Re-check each pending task with `check-output.sh` on the
+Rule 10 schedule; once it exits 0, complete the task without waiting for
+the notice.
 
 
 ## Helper: Drive human gate
 
 
-Human tasks are conversational. Read the rendered prompt at
-`message_path`, follow its instructions, and write structured YAML to
-`output_path` against the task's `io.yaml/output` schema (use
-`$PA_LOOM output add` for validated writes). Then, in a
-separate tool turn after the write has succeeded, call
-`$PA_LOOM runtime complete "$PA_WD" "<task-address>"`.
+Human tasks are conversational. Drive each gate in this order:
 
-For gates that show files, use the editor:
-
-```bash
-$PA_EDITOR show file <path>
-```
-
-Wait for the user before completing. The user can accept, edit, or decline.
-Capture their decision and any edits in the output file before
-completing the task.
+1. Read the rendered prompt at `message_path` and show the user its
+   files with the editor:
+   ```bash
+   $PA_EDITOR show file <path>
+   ```
+2. STOP and wait for the user's reply. The user can accept, edit, or
+   decline.
+3. Record the user's verdict and any edits with `$PA_LOOM output add`
+   against the task's `io.yaml/output`; write `output_path` directly only
+   when the gate message says so.
+4. In a separate tool turn after the write has succeeded, call
+   `$PA_LOOM runtime complete "$PA_WD" "<task-address>"`.
 
 
 
 
 ## References
 
-- [references/guidelines.md](references/guidelines.md) — the fix ladder and guidelines G01-G11 with evidence signals and adherence rubrics.
+- [references/guidelines.md](references/guidelines.md) — the fix ladder, guidelines G01-G13 with evidence signals and adherence rubrics, and the trust ladder.
 
 
 ## Completion
 
 | Status               | Criteria                                                   |
 |----------------------|------------------------------------------------------------|
-| `DONE`               | Gate accepted; `report.md` and `agents-md.patch` written under `<workdir>/audit`; `publish-output` reports `workspace_unchanged`; proposal-check `issues == []`. |
-| `DONE_WITH_CONCERNS` | Published, but proposal-check `issues` is non-empty, `findings-merge` listed `empty_auditors`, or the overview summaries were empty. |
-| `BLOCKED`            | `runtime next` exits non-zero (including the workspace-changed guard), or `gate_exhausted` after 3 revise rounds; report what each round changed. |
-| `NEEDS_CONTEXT`      | Workspace missing or not a directory. |
+| `DONE`               | `publish-output` `status: DONE`: gate accepted; `report.md` and `agents-md.patch` written under `<workdir>/audit`; `workspace_unchanged`. List the accepted proposal-check `issues`. Intent: every finding has an enforceable fix and AGENTS.md keeps only judgment rules. |
+| `DONE_WITH_CONCERNS` | `publish-output` `status: DONE_WITH_CONCERNS`: published, but `findings-merge` listed `empty_auditors` or the overview summaries were empty. Intent: name the guidelines or files the audit could not judge. |
+| `BLOCKED`            | `runtime next` exits non-zero (including the workspace-changed guard), or `publish-output` `status: BLOCKED` (`gate_exhausted` after 3 revise rounds); report what each round changed. Intent: the user learns which task or round stopped the run and why. |
+| `NEEDS_CONTEXT`      | Workspace missing or not a directory. Intent: the user learns which path to pass. |

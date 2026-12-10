@@ -1,11 +1,11 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class ReportRenderInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     workspace_abs: str
     audit_dir: str
     findings_path: str
@@ -20,6 +20,8 @@ class ReportRenderInput:
     languages: list
     build_system: str
     test_system: str
+    trend: dict
+    top_dirs: list
 
     @classmethod
     def from_dict(cls, d: dict) -> "ReportRenderInput":
@@ -38,6 +40,8 @@ class ReportRenderInput:
             languages=d["languages"],
             build_system=d["build_system"],
             test_system=d["test_system"],
+            trend=d["trend"],
+            top_dirs=d["top_dirs"],
         )
 
     def to_dict(self) -> dict:
@@ -56,12 +60,14 @@ class ReportRenderInput:
         out["languages"] = self.languages
         out["build_system"] = self.build_system
         out["test_system"] = self.test_system
+        out["trend"] = self.trend
+        out["top_dirs"] = self.top_dirs
         return out
 
 
 @dataclass
 class ReportRenderOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     report_path: str
     finding_count: int
 

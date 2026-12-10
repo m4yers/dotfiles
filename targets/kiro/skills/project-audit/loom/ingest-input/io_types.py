@@ -1,4 +1,4 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 from loom.engine.reserved import LoomMeta, TaskMeta
@@ -6,7 +6,7 @@ from loom.engine.reserved import LoomMeta, TaskMeta
 
 @dataclass
 class IngestInputInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     workspace: str
     cache_mode: str
     build_system_override: str
@@ -36,7 +36,7 @@ class IngestInputInput:
 
 @dataclass
 class IngestInputOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     workspace_abs: str
     description: str
     audit_dir: str
@@ -45,6 +45,7 @@ class IngestInputOutput:
     build_system_override: str
     test_system_override: str
     cache_mode: str
+    history_key: str
 
     @classmethod
     def from_dict(cls, d: dict) -> "IngestInputOutput":
@@ -57,6 +58,7 @@ class IngestInputOutput:
             build_system_override=d["build_system_override"],
             test_system_override=d["test_system_override"],
             cache_mode=d["cache_mode"],
+            history_key=d["history_key"],
         )
 
     def to_dict(self) -> dict:
@@ -69,4 +71,5 @@ class IngestInputOutput:
         out["build_system_override"] = self.build_system_override
         out["test_system_override"] = self.test_system_override
         out["cache_mode"] = self.cache_mode
+        out["history_key"] = self.history_key
         return out

@@ -8,7 +8,15 @@ Checks, one `issues[]` line per failure:
   and no source appears more than once across kept and dropped;
 - every kept/dropped source is a rule line in surface.json (or "" for new);
 - every covered_by names a check in surface.json or a finding's enforced_by;
-- every dismissed finding id exists in findings.json.
+- every dismissed finding id exists in findings.json;
+- every clusters[].finding_ids entry exists in findings.json and appears in
+  at most one cluster;
+- every codemod candidate has exactly one cleanup_mechanisms entry with a
+  non-empty command, and every mechanism finding_id exists;
+- every new kept rule (source "") names a finding_id whose
+  prose.no_check_reason is non-empty;
+- every create/rewrite proposed file contains each kept rule's text and
+  each pointer command, and no dropped rule's text.
 Writes <audit_dir>/agents-md.patch: unified diff per target, existing file
 (or /dev/null for create) against the proposed file.
 """
@@ -16,10 +24,36 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
 from io_types import ProposalCheckInput, ProposalCheckOutput
+
+
+# Leading list marker on a rule line (`- `, `* `, `1. `); surface.json rule
+# text keeps it, a proposal's rule text may not.
+LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")
+
+
+def _rule_body(text: str) -> str:
+    return LIST_MARKER_RE.sub("", text).strip()
+
+
+def _content_issues(label: str, p: dict, text: str) -> list[str]:
+    """Proposed file text against the proposal's declared rule accounting."""
+    issues = []
+    for rule in p["kept_rules"]:
+        if _rule_body(rule["text"]) not in text:
+            issues.append(f"{label}: kept rule text {rule['text']!r} is missing from the proposed file")
+    for rule in p["dropped_rules"]:
+        body = _rule_body(rule["text"])
+        if body and body in text:
+            issues.append(f"{label}: dropped rule text {rule['text']!r} ({rule['source']}) remains in the proposed file")
+    for ptr in p["pointers"]:
+        if ptr["command"].strip() not in text:
+            issues.append(f"{label}: pointer command {ptr['command']!r} is absent from the proposed file")
+    return issues
 
 
 def _lines(path: Path) -> list[str]:
@@ -56,6 +90,7 @@ def proposal_check(inp: ProposalCheckInput) -> ProposalCheckOutput:
     surface = json.loads(Path(inp.surface_path).read_text(encoding="utf-8"))
     findings = json.loads(Path(inp.findings_path).read_text(encoding="utf-8"))["findings"]
     rule_refs = {r["ref"] for f in surface["instruction_files"] for r in f["rules"]}
+    no_check = {f["id"]: f["prose"]["no_check_reason"].strip() for f in findings}
     names = _check_names(surface, findings)
     issues: list[str] = []
     accounted: set[str] = set()
@@ -81,12 +116,18 @@ def proposal_check(inp: ProposalCheckInput) -> ProposalCheckOutput:
             issues.append(f"{label}: action create but the target already exists; use rewrite")
         if p["action"] in ("rewrite", "delete") and not target.is_file():
             issues.append(f"{label}: action {p['action']} but the target does not exist; use create")
+        if p["action"] in ("create", "rewrite"):
+            issues += _content_issues(label, p, proposed.read_text(encoding="utf-8", errors="replace"))
         for rule in p["kept_rules"]:
             if rule["source"]:
                 accounted.add(rule["source"])
                 source_counts[rule["source"]] += 1
                 if rule["source"] not in rule_refs:
                     issues.append(f"{label}: kept rule source {rule['source']} is not a rule line in surface.json")
+            elif not no_check.get(rule["finding_id"]):
+                issues.append(
+                    f"{label}: new kept rule {rule['text']!r} names finding_id {rule['finding_id']!r}, "
+                    "which is not a finding with a non-empty prose.no_check_reason")
         for rule in p["dropped_rules"]:
             accounted.add(rule["source"])
             source_counts[rule["source"]] += 1
@@ -118,6 +159,26 @@ def proposal_check(inp: ProposalCheckInput) -> ProposalCheckOutput:
     for fid in inp.proposal["dismissed_finding_ids"]:
         if fid not in known_ids:
             issues.append(f"dismissed finding id {fid} is not in findings.json")
+    cluster_counts: Counter[str] = Counter(
+        fid for c in inp.proposal["clusters"] for fid in c["finding_ids"])
+    for fid, n in sorted(cluster_counts.items()):
+        if fid not in known_ids:
+            issues.append(f"cluster finding id {fid} is not in findings.json")
+        if n > 1:
+            issues.append(f"finding {fid} appears in {n} clusters; put it in at most one")
+    mechanisms: dict[str, list[dict]] = {}
+    for m in inp.proposal["cleanup_mechanisms"]:
+        mechanisms.setdefault(m["finding_id"], []).append(m)
+        if m["finding_id"] not in known_ids:
+            issues.append(f"cleanup mechanism finding id {m['finding_id']} is not in findings.json")
+    for c in inp.codemod_candidates:
+        fid = c["finding_id"]
+        entries = mechanisms.get(fid, [])
+        if len(entries) != 1:
+            issues.append(f"codemod candidate {fid} ({c['cleanup_count']} cleanup sites) has "
+                          f"{len(entries)} cleanup_mechanisms entries; give it exactly one")
+        elif not entries[0]["command"].strip():
+            issues.append(f"codemod candidate {fid}: cleanup mechanism command is empty")
 
     patch_path = Path(inp.audit_dir) / "agents-md.patch"
     patch_path.write_text("".join(patch), encoding="utf-8")

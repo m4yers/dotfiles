@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -81,4 +81,70 @@ output:
         code_lines: {type: integer}
         comment_lines: {type: integer}
         workaround_markers: {type: integer}
-  required: [surface_path, instruction_files, lint_configs, dep_rule_configs, ci_files, verification_tools, cli_entrypoints, feature_map_paths, comment_stats]
+    skill_files:
+      type: array
+      description: Repo skills (SKILL.md under agent skill roots and plugin dirs), one per skill dir.
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, skill_md_lines, script_count, inline_command_blocks]
+        properties:
+          path: {type: string}
+          skill_md_lines: {type: integer}
+          script_count: {type: integer}
+          inline_command_blocks: {type: integer}
+    largest_files:
+      type: array
+      description: Top 20 source files by line count.
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, lines]
+        properties:
+          path: {type: string}
+          lines: {type: integer}
+    test_smells:
+      type: object
+      additionalProperties: false
+      required: [no_assert_files, snapshot_only_files]
+      properties:
+        no_assert_files:
+          type: array
+          items: {type: string}
+        snapshot_only_files:
+          type: array
+          items: {type: string}
+    self_verification_tools:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [tool, source]
+        properties:
+          tool: {type: string}
+          source: {type: string}
+    intent_doc_paths:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, referenced_from]
+        properties:
+          path: {type: string}
+          referenced_from:
+            type: array
+            items: {type: string}
+            description: Instruction files whose text contains the path.
+    risk_zone_paths:
+      type: array
+      description: One-way-door paths, collapsed to the top matching directory.
+      items:
+        type: object
+        additionalProperties: false
+        required: [path, kind]
+        properties:
+          path: {type: string}
+          kind:
+            type: string
+            enum: [owners, migration, infra, deploy]
+  required: [surface_path, instruction_files, lint_configs, dep_rule_configs, ci_files, verification_tools, cli_entrypoints, feature_map_paths, comment_stats, skill_files, largest_files, test_smells, self_verification_tools, intent_doc_paths, risk_zone_paths]
