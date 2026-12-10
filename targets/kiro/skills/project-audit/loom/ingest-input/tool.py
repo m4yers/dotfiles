@@ -15,7 +15,7 @@ from workspace_fingerprint import fingerprint  # noqa: E402
 _CACHE_SH = Path.home() / ".kiro" / "skills" / "home" / "cache" / "scripts" / "cache.sh"
 
 # Keyed by workspace only, not commit, so the next run on any commit finds it.
-HISTORY_NAMESPACE = "project-audit-findings"
+HISTORY_NAMESPACE = "project-audit-findings-v2"
 
 # 30s: `cache.sh key` hashes two strings; a hang means the cache is broken.
 CACHE_TIMEOUT_SECONDS = 30
@@ -45,7 +45,7 @@ def ingest_input(inp: IngestInputInput) -> IngestInputOutput:
             "pass --set workspace=<absolute repo path>")
     workspace = raw.resolve(strict=True)
     audit_dir = Path(inp.loom.workdir) / "audit"
-    (audit_dir / "proposed").mkdir(parents=True, exist_ok=True)
+    audit_dir.mkdir(parents=True, exist_ok=True)
     fp = fingerprint(workspace)
     return IngestInputOutput(
         workspace_abs=str(workspace),

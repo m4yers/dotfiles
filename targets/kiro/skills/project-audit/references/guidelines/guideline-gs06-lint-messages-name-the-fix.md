@@ -1,4 +1,4 @@
-# G06 Lint messages name the fix
+# GS06 Lint messages name the fix
 
 **Statement.** Every custom lint or check error message names the root-cause
 fix, not just the violation.
@@ -43,7 +43,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G06; skip rungs marked not applicable.
+Stop at the first rung that enforces GS06; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Route custom checks through one reporting helper that

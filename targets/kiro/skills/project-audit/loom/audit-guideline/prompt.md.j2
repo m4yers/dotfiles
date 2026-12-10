@@ -46,6 +46,11 @@ score is final; explain it, do not re-score.
 
 ## Guideline (trusted, skill-controlled)
 
+GS guidelines are static: read the code outside-in without running it. GD
+guidelines are dynamic: run the project, its tooling and its oracles.
+`{{ input.guideline_id }}` is
+{{ "static" if input.guideline_id.startswith('GS') else "dynamic" }}.
+
 {% include input.guideline_file %}
 
 ## Task
@@ -71,10 +76,21 @@ score is final; explain it, do not re-score.
    and then say why in `no_check_reason`.
 7. When the fix bans an anti-pattern, list every existing violation in
    `fix.cleanup`.
-8. Propose no speculative abstractions. Commit to a judgment; revisit it only
+8. Write each finding's text fields:
+   - `summary`: one line, logical level, casual; what is wrong and how to
+     fix it.
+   - `detail`: two to four sentences, same tone; the why and the fix. Paths
+     and commands go in `evidence`, `fix.enforced_by`, `fix.cleanup`.
+   - `scope`: {% if input.guideline_id.startswith('GS') %}the outermost level the fix acts on: project, package, file,
+     function, block, line{% else %}""{% endif %}.
+   - An AGENTS.md issue (a rule an existing check covers, a missing judgment
+     rule) is an ordinary finding with `scope: project`, in any guideline; a
+     covered rule gets `fix.change` dropping it and `fix.enforced_by` naming
+     the check, a new judgment rule goes in `prose`.
+9. Propose no speculative abstractions. Commit to a judgment; revisit it only
    on new evidence.
-9. In `summary`, state in two sentences which metrics hold the score at
-   {{ input.verdict.adherence }}. Zero findings is valid when the score is 3.
+10. In the task-level `summary`, state in two sentences which metrics hold the score at
+    {{ input.verdict.adherence }}. Zero findings is valid when the score is 3.
 
 ## Output
 
@@ -85,7 +101,7 @@ $LOOM output init "$WD" --task '{{ input.__task.id }}'
 $LOOM output add  "$WD" --task '{{ input.__task.id }}' \
     --set guideline_id={{ input.guideline_id }} \
     --set summary='<two sentences on which metrics hold the score>' \
-    --set-json 'findings=[{"id": "{{ input.guideline_id }}-1", "guideline_ids": ["{{ input.guideline_id }}"], "title": "...", "metric": "<metric name or empty>", "evidence": ["path:line"], "problem": "...", "fix": {"kind": "code|api|lint|dependency-rule|test|cli|structure|comment-removal|verification|process", "change": "...", "enforced_by": "...", "cleanup": ["path:line"]}, "prose": {"scope": "", "text": "", "no_check_reason": ""}}]'
+    --set-json 'findings=[{"id": "{{ input.guideline_id }}-1", "guideline_ids": ["{{ input.guideline_id }}"], "summary": "...", "metric": "<metric name or empty>", "scope": "<scope or empty>", "evidence": ["path:line"], "detail": "...", "fix": {"kind": "code|api|lint|dependency-rule|test|cli|structure|comment-removal|verification|process", "change": "...", "enforced_by": "...", "cleanup": ["path:line"]}, "prose": {"scope": "", "text": "", "no_check_reason": ""}}]'
 ```
 
 With no findings, pass `--set-json 'findings=[]'`.

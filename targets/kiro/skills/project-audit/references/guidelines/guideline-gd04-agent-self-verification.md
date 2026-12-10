@@ -1,4 +1,4 @@
-# G12 Agent self-verification
+# GD04 Agent self-verification
 
 **Statement.** An agent can run each app like a user, observe the result, and
 score it.
@@ -45,7 +45,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G12; skip rungs marked not applicable.
+Stop at the first rung that enforces GD04; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Not applicable.

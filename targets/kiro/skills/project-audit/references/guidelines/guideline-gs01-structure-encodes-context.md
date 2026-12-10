@@ -1,4 +1,4 @@
-# G04 Structure encodes context
+# GS01 Structure encodes context
 
 **Statement.** Directory structure encodes context: layers, domains, and
 ownership are visible in paths, and dependency rules between layers are
@@ -47,7 +47,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G04; skip rungs marked not applicable.
+Stop at the first rung that enforces GS01; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Use module or crate visibility (package-private,

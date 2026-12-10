@@ -1,4 +1,4 @@
-version: 3
+version: 4
 input:
   type: object
   additionalProperties: false
@@ -12,13 +12,12 @@ input:
     by_guideline:
       type: array
       description: >-
-        findings-merge by_guideline: guideline_id, adherence, count, metrics, and
-        failed_conditions per guideline; the template renders all five.
+        findings-merge by_guideline: guideline_id, block, adherence, and count
+        per guideline; report-render builds the Scoreboard from them.
     dropped_citations: {type: array}
     empty_auditors: {type: array}
-    proposal:
-      $ref: ../../schemas/proposal.yaml
-    patch_path: {type: string}
+    clustering:
+      $ref: ../../schemas/finding-clusters.yaml
     issues:
       type: array
       items: {type: string}
@@ -40,7 +39,7 @@ input:
     top_dirs:
       type: array
       description: workspace-overview top_dirs ({path, files, bytes}); areas for the merge-ok verdict.
-  required: [workspace_abs, audit_dir, findings_path, surface_path, by_guideline, dropped_citations, empty_auditors, proposal, patch_path, issues, comment_stats, languages, build_system, test_system, trend, top_dirs]
+  required: [workspace_abs, audit_dir, findings_path, surface_path, by_guideline, dropped_citations, empty_auditors, clustering, issues, comment_stats, languages, build_system, test_system, trend, top_dirs]
 output:
   type: object
   additionalProperties: false

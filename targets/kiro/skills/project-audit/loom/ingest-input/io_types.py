@@ -1,4 +1,4 @@
-# generated from io.yaml v2 by $LOOM task io-python — do not edit
+# generated from io.yaml v3 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 from loom.engine.reserved import LoomMeta, TaskMeta
@@ -6,7 +6,7 @@ from loom.engine.reserved import LoomMeta, TaskMeta
 
 @dataclass
 class IngestInputInput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     workspace: str
     cache_mode: str
     build_system_override: str
@@ -36,7 +36,7 @@ class IngestInputInput:
 
 @dataclass
 class IngestInputOutput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     workspace_abs: str
     description: str
     audit_dir: str

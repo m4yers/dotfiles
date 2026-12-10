@@ -1,14 +1,14 @@
-version: 3
+version: 4
 input:
   type: object
   additionalProperties: false
   properties:
     guideline_id:
       type: string
-      enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11, G12, G13]
+      enum: [GS01, GS02, GS03, GS04, GS05, GS06, GS07, GS08, GD01, GD02, GD03, GD04, GD05]
     guideline_file:
       type: string
-      pattern: "^guidelines/guideline-(0[1-9]|1[0-3])-[a-z0-9-]+\\.md$"
+      pattern: "^guidelines/guideline-(gs0[1-8]|gd0[1-5])-[a-z0-9-]+\\.md$"
       description: Include path, relative to references/, of the guideline the prompt inlines.
     verdict:
       $ref: ../../schemas/verdict.yaml
@@ -34,7 +34,7 @@ output:
   properties:
     guideline_id:
       type: string
-      enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11, G12, G13]
+      enum: [GS01, GS02, GS03, GS04, GS05, GS06, GS07, GS08, GD01, GD02, GD03, GD04, GD05]
     summary: {type: string}
     findings:
       type: array

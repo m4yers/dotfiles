@@ -1,4 +1,4 @@
-# G05 Ban most comments
+# GS08 Ban most comments
 
 **Statement.** Ban most comments, especially ones justifying workarounds. Code,
 names, types, and tests carry intent; a workaround gets fixed or gets a tracked
@@ -51,7 +51,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G05; skip rungs marked not applicable.
+Stop at the first rung that enforces GS08; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Fix each workaround, or replace the comment with a name,

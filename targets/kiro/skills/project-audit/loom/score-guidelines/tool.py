@@ -2,7 +2,7 @@
 
 Computes every metric from surface.json `facts` (plus the overview's
 entrypoints and fallback commands), then applies the adherence scale parsed
-from each references/guidelines/guideline-NN-*.md file. A level holds when its
+from each references/guidelines/guideline-<id>-*.md file. A level holds when its
 conditions and every lower level's hold; adherence is the highest level that
 holds. Fails when a scale names a metric the file's `## Metrics` section does
 not define, or the defined metrics differ from the ones computed here, so the
@@ -21,7 +21,7 @@ from io_types import ScoreGuidelinesInput, ScoreGuidelinesOutput
 
 GUIDELINES_DIR = Path(__file__).resolve().parents[2] / "references" / "guidelines"
 
-# 3 blocks: guideline-07 `recipe_skill_share` counts skills with this many
+# 3 blocks: guideline-gd01 `recipe_skill_share` counts skills with this many
 # inline command blocks and no scripts.
 RECIPE_SKILL_MIN_BLOCKS = 3
 
@@ -69,42 +69,54 @@ def _metrics(surface: dict, inp: ScoreGuidelinesInput) -> dict[str, dict[str, fl
     verify = f["verification_entries"]
     zones = f["risk_zones"]
     return {
-        "G01": {
-            "instruction_rules": f["instruction_rules"],
-            "enforceable_rules": f["enforceable_rules"],
-            "unbacked_enforceable_share": _share(len(f["unbacked_enforceable_rules"]),
-                                                 max(f["enforceable_rules"], 1)),
-        },
-        "G02": {
-            "lint_configs": len(surface["lint_configs"]),
-            "suppressions_per_kloc": _per_kloc(f["suppressions"]["count"], code),
-            "baseline_entries": f["baseline_entries"],
-            "god_file_share": _share(len(f["god_files"]), n_src),
-        },
-        "G03": {
-            "raw_api_file_share": _share(len(f["raw_api"]["files"]), n_src),
-            "raw_api_dirs": len({p.split("/")[0] for p in f["raw_api"]["files"]}),
-            "restricted_import_rules": f["restricted_import_rules"],
-        },
-        "G04": {
+        "GS01": {
             "source_dirs": n_dirs,
             "dep_rule_configs": len(surface["dep_rule_configs"]),
             "uncovered_dir_share": _share(n_dirs - len(f["dep_rule_named_dirs"]), max(n_dirs, 1)),
             "catch_all_file_share": _share(f["catch_all_files"], n_src),
         },
-        "G05": {
-            "comment_ratio": _share(surface["comment_stats"]["comment_lines"], max(code, 1)),
-            "untracked_markers_per_kloc": _per_kloc(f["untracked_markers"], code),
-            "commented_out_lines_per_kloc": _per_kloc(f["commented_out_lines"], code),
-            "marker_check": int(f["marker_check"]),
+        "GS02": {
+            "risk_zones": len(zones),
+            "listed_share": _share(len(f["listed_risk_zones"]), len(zones), 1.0),
+            "gated_share": _share(len(f["gated_risk_zones"]), len(zones), 1.0),
         },
-        "G06": {
+        "GS03": {
+            "feature_maps": len(maps),
+            "map_path_exist_share": _share(sum(m["existing_paths"] for m in maps), max(listed, 1)),
+            "map_dir_coverage": _share(len(map_dirs), max(n_dirs, 1)),
+            "map_checked": int(any(m["checked"] for m in maps)),
+            "intent_linked_share": _share(sum(1 for d in intent if d["referenced_from"]), len(intent)),
+        },
+        "GS04": {
+            "instruction_rules": f["instruction_rules"],
+            "enforceable_rules": f["enforceable_rules"],
+            "unbacked_enforceable_share": _share(len(f["unbacked_enforceable_rules"]),
+                                                 max(f["enforceable_rules"], 1)),
+        },
+        "GS05": {
+            "raw_api_file_share": _share(len(f["raw_api"]["files"]), n_src),
+            "raw_api_dirs": len({p.split("/")[0] for p in f["raw_api"]["files"]}),
+            "restricted_import_rules": f["restricted_import_rules"],
+        },
+        "GS06": {
             "custom_checks": len(checks),
             "fix_named_share": _share(sum(c["fix_named"] for c in checks),
                                       max(sum(c["messages"] for c in checks), 1)),
             "tested_check_share": _share(sum(1 for c in checks if c["tested"]), max(len(checks), 1)),
         },
-        "G07": {
+        "GS07": {
+            "lint_configs": len(surface["lint_configs"]),
+            "suppressions_per_kloc": _per_kloc(f["suppressions"]["count"], code),
+            "baseline_entries": f["baseline_entries"],
+            "god_file_share": _share(len(f["god_files"]), n_src),
+        },
+        "GS08": {
+            "comment_ratio": _share(surface["comment_stats"]["comment_lines"], max(code, 1)),
+            "untracked_markers_per_kloc": _per_kloc(f["untracked_markers"], code),
+            "commented_out_lines_per_kloc": _per_kloc(f["commented_out_lines"], code),
+            "marker_check": int(f["marker_check"]),
+        },
+        "GD01": {
             "cli_entrypoints": len(cli),
             "cli_verbs_covered": sum(1 for r in VERBS.values() if any(r.search(c["name"]) for c in cli)),
             "tested_cli_share": _share(sum(1 for c in cli if c["tested"]), max(len(cli), 1)),
@@ -114,30 +126,17 @@ def _metrics(surface: dict, inp: ScoreGuidelinesInput) -> dict[str, dict[str, fl
                 sum(1 for s in skills if s["inline_command_blocks"] >= RECIPE_SKILL_MIN_BLOCKS and s["script_count"] == 0),
                 max(len(skills), 1)),
         },
-        "G08": {
-            "feature_maps": len(maps),
-            "map_path_exist_share": _share(sum(m["existing_paths"] for m in maps), max(listed, 1)),
-            "map_dir_coverage": _share(len(map_dirs), max(n_dirs, 1)),
-            "map_checked": int(any(m["checked"] for m in maps)),
-            "intent_linked_share": _share(sum(1 for d in intent if d["referenced_from"]), len(intent)),
-        },
-        "G09": {
-            "property_test_files": len(f["property_test_files"]),
-            "tautological_test_share": _share(len(taut), max(f["test_file_count"], 1)),
-            "risk_module_coverage": _share(len(f["covered_risk_modules"]), len(f["risk_modules"]), 1.0),
-        },
-        "G10": {
-            "ci_test_commands": f["ci_test_commands"],
-            "artifact_steps": f["artifact_steps"],
-            "artifact_required": int(f["artifact_required"]),
-            "pr_template_evidence": int(f["pr_template_evidence"]),
-        },
-        "G11": {
+        "GD02": {
             "local_check_cmds": len(f["local_check_cmds"]) + int(bool(inp.fallback_test_cmd)),
             "ci_local_parity": _share(len(local_runs), max(len(runs), 1)),
             "fast_target": int(bool(f["fast_targets"]) and len(f["local_check_cmds"]) > len(f["fast_targets"])),
         },
-        "G12": {
+        "GD03": {
+            "property_test_files": len(f["property_test_files"]),
+            "tautological_test_share": _share(len(taut), max(f["test_file_count"], 1)),
+            "risk_module_coverage": _share(len(f["covered_risk_modules"]), len(f["risk_modules"]), 1.0),
+        },
+        "GD04": {
             "self_verification_tools": len(surface["self_verification_tools"]),
             "verification_entries": len(verify),
             "structured_verification_entries": sum(1 for v in verify if v["structured"]),
@@ -145,10 +144,11 @@ def _metrics(surface: dict, inp: ScoreGuidelinesInput) -> dict[str, dict[str, fl
             "benchmark_json": int(any(v["structured"] and re.search(r"bench|perf", v["name"], re.I)
                                       for v in verify)),
         },
-        "G13": {
-            "risk_zones": len(zones),
-            "listed_share": _share(len(f["listed_risk_zones"]), len(zones), 1.0),
-            "gated_share": _share(len(f["gated_risk_zones"]), len(zones), 1.0),
+        "GD05": {
+            "ci_test_commands": f["ci_test_commands"],
+            "artifact_steps": f["artifact_steps"],
+            "artifact_required": int(f["artifact_required"]),
+            "pr_template_evidence": int(f["pr_template_evidence"]),
         },
     }
 
@@ -159,9 +159,9 @@ def _number(value: float) -> int | float:
 
 
 def _guideline_file(gid: str) -> Path:
-    matches = sorted(GUIDELINES_DIR.glob(f"guideline-{gid[1:]}-*.md"))
+    matches = sorted(GUIDELINES_DIR.glob(f"guideline-{gid.lower()}-*.md"))
     if len(matches) != 1:
-        raise RuntimeError(f"{gid}: expected one {GUIDELINES_DIR}/guideline-{gid[1:]}-*.md, "
+        raise RuntimeError(f"{gid}: expected one {GUIDELINES_DIR}/guideline-{gid.lower()}-*.md, "
                            f"found {len(matches)}; keep exactly one file per guideline")
     return matches[0]
 

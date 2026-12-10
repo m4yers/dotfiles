@@ -1,170 +1,136 @@
 {#- project-audit report. Rendered by loom/report-render/tool.py.
     Variables: workspace_abs, head, languages, build_system, test_system,
-    surface_counts, comment_stats, by_guideline, groups[{kind, findings}],
-    prose_only, dismissed, proposals, patch_path, issues,
-    dropped_citations, empty_auditors, clusters[{cause, finding_ids, fix}],
+    surface_counts, comment_stats, scoreboard (pre-padded
+    table lines), static_groups[{label, findings}], dynamic, dismissed,
+    issues, dropped_citations, empty_auditors, clusters[{cause, finding_ids, fix}],
     mechanisms{finding_id: {mechanism, tool, command}},
     trend{baseline, new, fixed, unchanged}, skill_files, risk_zone_paths,
     largest_files, scan_warnings[{path, reason}],
     trust{level, name, merge_ok, human_required, verdict}. -#}
 # Project audit: `{{ workspace_abs }}`
 
-- HEAD: `{{ head or "(not a git repository)" }}`
-- Build / test: `{{ build_system or "unknown" }}` / `{{ test_system or "unknown" }}`
-- Languages: {% for l in languages[:5] %}{{ l.language if l is mapping and l.language is defined else l }}{% if not loop.last %}, {% endif %}{% endfor %}
-
-- Surface: {{ surface_counts.instruction_files }} instruction files, {{ surface_counts.lint_configs }} lint configs, {{ surface_counts.dep_rule_configs }} dependency-rule configs, {{ surface_counts.ci_files }} CI files, {{ surface_counts.verification_tools }} verification tools, {{ surface_counts.cli_entrypoints }} CLI entrypoints, {{ surface_counts.feature_map_paths }} feature-map candidates, {{ surface_counts.skill_files }} repo skills, {{ surface_counts.self_verification_tools }} self-verification tools, {{ surface_counts.intent_doc_paths }} intent docs, {{ surface_counts.risk_zone_paths }} risk zones
-- Tests: {{ surface_counts.no_assert_files }} without assertions, {{ surface_counts.snapshot_only_files }} snapshot-only
+{% filter wordwrap(80, false, "\n  ") %}- HEAD: `{{ head or "(not a git repository)" }}`{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Build / test: `{{ build_system or "unknown" }}` / `{{ test_system or "unknown" }}`{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Languages: {% for l in languages[:5] %}{{ l.language if l is mapping and l.language is defined else l }}{% if not loop.last %}, {% endif %}{% endfor %}{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Surface: {{ surface_counts.instruction_files }} instruction files, {{ surface_counts.lint_configs }} lint configs, {{ surface_counts.dep_rule_configs }} dependency-rule configs, {{ surface_counts.ci_files }} CI files, {{ surface_counts.verification_tools }} verification tools, {{ surface_counts.cli_entrypoints }} CLI entrypoints, {{ surface_counts.feature_map_paths }} feature-map candidates, {{ surface_counts.skill_files }} repo skills, {{ surface_counts.self_verification_tools }} self-verification tools, {{ surface_counts.intent_doc_paths }} intent docs, {{ surface_counts.risk_zone_paths }} risk zones{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Tests: {{ surface_counts.no_assert_files }} without assertions, {{ surface_counts.snapshot_only_files }} snapshot-only{% endfilter +%}
 {% set recipe_skills = skill_files | selectattr("script_count", "equalto", 0) | selectattr("inline_command_blocks") | list %}
 {% if recipe_skills %}
-- Skills with inline recipes and no scripts: {% for s in recipe_skills %}`{{ s.path }}` ({{ s.inline_command_blocks }} blocks){% if not loop.last %}, {% endif %}{% endfor %}
-
+{% filter wordwrap(80, false, "\n  ") %}- Skills with inline recipes and no scripts: {% for s in recipe_skills %}`{{ s.path }}` ({{ s.inline_command_blocks }} blocks){% if not loop.last %}, {% endif %}{% endfor %}{% endfilter +%}
 {% endif %}
 {% if largest_files %}
-- Largest file: `{{ largest_files[0].path }}` ({{ largest_files[0].lines }} lines)
+{% filter wordwrap(80, false, "\n  ") %}- Largest file: `{{ largest_files[0].path }}` ({{ largest_files[0].lines }} lines){% endfilter +%}
 {% endif %}
-- Comments: {{ comment_stats.comment_lines }} comment / {{ comment_stats.code_lines }} code lines, {{ comment_stats.workaround_markers }} workaround markers
+{% filter wordwrap(80, false, "\n  ") %}- Comments: {{ comment_stats.comment_lines }} comment / {{ comment_stats.code_lines }} code lines, {{ comment_stats.workaround_markers }} workaround markers{% endfilter +%}
 {% if scan_warnings %}
-- Scan skipped {{ scan_warnings | length }} files: {% for w in scan_warnings %}`{{ w.path }}` ({{ w.reason }}){% if not loop.last %}, {% endif %}{% endfor %}
-
+{% filter wordwrap(80, false, "\n  ") %}- Scan skipped {{ scan_warnings | length }} files: {% for w in scan_warnings %}`{{ w.path }}` ({{ w.reason }}){% if not loop.last %}, {% endif %}{% endfor %}{% endfilter +%}
 {% endif %}
 
 ## Root causes
 
 {% for c in clusters %}
-- **{{ c.cause }}** ({{ c.finding_ids | join(", ") }}): {{ c.fix }}
+{% filter wordwrap(80, false, "\n  ") %}- **{{ c.cause }}** ({{ c.finding_ids | join(", ") }}): {{ c.fix }}{% endfilter +%}
 {% else %}
 No root cause shared across findings.
 {% endfor %}
 
 ## Autonomy verdict
 
-- Trust level: {{ trust.level }} ({{ trust.name }})
-- Merge-ok areas: {% for a in trust.merge_ok %}`{{ a }}`{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}
-
-- Human-required areas: {% for z in risk_zone_paths %}`{{ z.path }}` ({{ z.kind }}){% if not loop.last %}, {% endif %}{% else %}none listed{% endfor %}
-
-- {{ trust.verdict }}
+{% filter wordwrap(80, false, "\n  ") %}- Trust level: {{ trust.level }} ({{ trust.name }}){% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Merge-ok areas: {% for a in trust.merge_ok %}`{{ a }}`{% if not loop.last %}, {% endif %}{% else %}none{% endfor %}{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Human-required areas: {% for z in risk_zone_paths %}`{{ z.path }}` ({{ z.kind }}){% if not loop.last %}, {% endif %}{% else %}none listed{% endfor %}{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- {{ trust.verdict }}{% endfilter +%}
 
 ## Trend
 
 {% if trend.baseline %}
-- New: {{ trend.new | join(", ") if trend.new else "none" }}
-- Fixed: {% for f in trend.fixed %}{{ f.guideline_id }} {{ f.title }}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}
-
-- Unchanged: {{ trend.unchanged | join(", ") if trend.unchanged else "none" }}
+{% filter wordwrap(80, false, "\n  ") %}- New: {{ trend.new | join(", ") if trend.new else "none" }}{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Fixed: {% for f in trend.fixed %}{{ f.guideline_id }} {{ f.summary }}{% if not loop.last %}; {% endif %}{% else %}none{% endfor %}{% endfilter +%}
+{% filter wordwrap(80, false, "\n  ") %}- Unchanged: {{ trend.unchanged | join(", ") if trend.unchanged else "none" }}{% endfilter +%}
 {% else %}
 No baseline: no previous accepted run is cached for this workspace.
 {% endif %}
 
 ## Scoreboard
 
-| Guideline | Adherence (0-3) | Findings |
-|-----------|-----------------|----------|
-{% for g in by_guideline -%}
-| {{ g.guideline_id }} | {{ g.adherence }} | {{ g.count }} |
+{% for line in scoreboard %}
+{{ line }}
 {% endfor %}
 
-## Metrics behind each score
+## Static findings
 
-Computed by score-guidelines; thresholds live in each guideline file.
-
-{% for g in by_guideline %}
-### {{ g.guideline_id }}: {{ g.adherence }} of 3
-
-| Metric | Value |
-|--------|-------|
-{% for name, value in g.metrics.items() -%}
-| `{{ name }}` | {{ value }} |
-{% endfor %}
-
-{% if g.failed_conditions %}
-Failed conditions:
-
-{% for c in g.failed_conditions %}
-- level {{ c.level }}: `{{ c.condition }}` (actual {{ c.value }})
-{% endfor %}
-{% else %}
-Every condition holds.
-{% endif %}
-
-{% endfor %}
-
-## Findings by fix
-
-{% for group in groups %}
-### {{ group.kind }}
+{% for group in static_groups %}
+### {{ group.label }}
 
 {% for f in group.findings %}
-#### {{ f.id }} — {{ f.title }} ({{ f.severity }})
+#### {{ f.id }} ({{ f.severity }})
 
-- Guidelines: {{ f.guideline_ids | join(", ") }}
-- Evidence: {% for e in f.evidence %}`{{ e }}`{% if not loop.last %}, {% endif %}{% endfor %}
+{{ f.guideline_ids | join(", ") }}
 
-- Problem: {{ f.problem }}
-- Change: {{ f.fix.change }}
-- Enforced by: {{ ("`" ~ f.fix.enforced_by ~ "`") if f.fix.enforced_by else "(no check named)" }}
-{% if f.fix.cleanup %}
-- Cleanup: {% for c in f.fix.cleanup %}`{{ c }}`{% if not loop.last %}, {% endif %}{% endfor %}
+{{ f.summary | wordwrap(80, false) }}
 
-{% endif %}
-{% if f.id in mechanisms %}
-- Cleanup mechanism: {{ mechanisms[f.id].mechanism }} via `{{ mechanisms[f.id].tool }}`: `{{ mechanisms[f.id].command }}`
-{% endif %}
-{% if f.prose.text %}
-- AGENTS.md (`{{ f.prose.scope or "." }}`): {{ f.prose.text }} — no check because {{ f.prose.no_check_reason }}
-{% endif %}
+{{ f.detail | wordwrap(80, false) }}
 
 {% endfor %}
 {% else %}
-No check-backed findings.
+None.
+
 {% endfor %}
+## Dynamic findings
 
-## Prose-only findings
+{% for f in dynamic %}
+#### {{ f.id }} ({{ f.severity }})
 
-{% for f in prose_only %}
-- **{{ f.id }}** {{ f.title }} ({{ f.severity }}) at `{{ f.prose.scope or "." }}`: {{ f.prose.text }} — no check because {{ f.prose.no_check_reason }}. Evidence: {% for e in f.evidence %}`{{ e }}`{% if not loop.last %}, {% endif %}{% endfor %}
+{{ f.guideline_ids | join(", ") }}
+
+{{ f.summary | wordwrap(80, false) }}
+
+{{ f.detail | wordwrap(80, false) }}
 
 {% else %}
 None.
+
 {% endfor %}
-
-## AGENTS.md proposal
-
-Patch: `{{ patch_path }}`
-
-| Target | Action | Kept | Dropped | Pointers |
-|--------|--------|------|---------|----------|
-{% for p in proposals -%}
-| `{{ p.target_path }}` | {{ p.action }} | {{ p.kept_rules | length }} | {{ p.dropped_rules | length }} | {{ p.pointers | length }} |
-{% endfor %}
-
 {% if issues %}
-### proposal-check issues
+## Check issues
 
 {% for i in issues %}
-- {{ i }}
+{% filter wordwrap(80, false, "\n  ") %}- {{ i }}{% endfilter +%}
+{% endfor %}
+
+{% endif %}
+{% if mechanisms %}
+## Cleanup commands
+
+{% for fid, m in mechanisms.items() %}
+{{ fid }} ({{ m.tool }}):
+
+```bash
+{{ m.command }}
+```
+
 {% endfor %}
 {% endif %}
 {% if dismissed %}
 ## Dismissed findings
 
 {% for f in dismissed %}
-- {{ f.id }} — {{ f.title }}
+{% filter wordwrap(80, false, "\n  ") %}- {{ f.id }}: {{ f.summary }}{% endfilter +%}
 {% endfor %}
-{% endif %}
 
+{% endif %}
 ## Dropped citations and empty auditors
 
 {% for d in dropped_citations %}
-- {{ d.finding_id }}: `{{ d.evidence }}` does not resolve to a workspace file and line
+{% filter wordwrap(80, false, "\n  ") %}- {{ d.finding_id }}: `{{ d.evidence }}` does not resolve to a workspace file and line{% endfilter +%}
 {% else %}
 - No dropped citations.
 {% endfor %}
 {% if empty_auditors %}
-- Empty auditors: {{ empty_auditors | join(", ") }}
+{% filter wordwrap(80, false, "\n  ") %}- Empty auditors: {{ empty_auditors | join(", ") }}{% endfilter +%}
 {% endif %}
 
 ---
 
-Nothing was applied to the workspace. Proposed files live next to this report under `proposed/`.
+Nothing was applied to the workspace. Evidence, checks and cleanup sites per
+finding are in findings.json.

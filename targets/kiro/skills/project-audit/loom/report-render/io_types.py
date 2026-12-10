@@ -1,11 +1,11 @@
-# generated from io.yaml v3 by $LOOM task io-python — do not edit
+# generated from io.yaml v4 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class ReportRenderInput:
-    VERSION: ClassVar[int] = 3
+    VERSION: ClassVar[int] = 4
     workspace_abs: str
     audit_dir: str
     findings_path: str
@@ -13,8 +13,7 @@ class ReportRenderInput:
     by_guideline: list
     dropped_citations: list
     empty_auditors: list
-    proposal: dict
-    patch_path: str
+    clustering: dict
     issues: list
     comment_stats: dict
     languages: list
@@ -33,8 +32,7 @@ class ReportRenderInput:
             by_guideline=d["by_guideline"],
             dropped_citations=d["dropped_citations"],
             empty_auditors=d["empty_auditors"],
-            proposal=d["proposal"],
-            patch_path=d["patch_path"],
+            clustering=d["clustering"],
             issues=d["issues"],
             comment_stats=d["comment_stats"],
             languages=d["languages"],
@@ -53,8 +51,7 @@ class ReportRenderInput:
         out["by_guideline"] = self.by_guideline
         out["dropped_citations"] = self.dropped_citations
         out["empty_auditors"] = self.empty_auditors
-        out["proposal"] = self.proposal
-        out["patch_path"] = self.patch_path
+        out["clustering"] = self.clustering
         out["issues"] = self.issues
         out["comment_stats"] = self.comment_stats
         out["languages"] = self.languages
@@ -67,7 +64,7 @@ class ReportRenderInput:
 
 @dataclass
 class ReportRenderOutput:
-    VERSION: ClassVar[int] = 3
+    VERSION: ClassVar[int] = 4
     report_path: str
     finding_count: int
 

@@ -1,4 +1,4 @@
-# G01 Corrections become code
+# GS04 Corrections become code
 
 **Statement.** Every correction an agent needs more than once becomes code, an
 API change, or a deterministic check before it becomes prose.
@@ -42,7 +42,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G01; skip rungs marked not applicable.
+Stop at the first rung that enforces GS04; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Replace a rule about how to call something with a type,

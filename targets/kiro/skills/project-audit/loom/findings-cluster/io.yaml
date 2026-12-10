@@ -1,0 +1,22 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    workspace_abs: {type: string}
+    audit_dir: {type: string}
+    findings_path: {type: string}
+    codemod_candidates:
+      type: array
+      description: findings-merge codemod_candidates ({finding_id, cleanup_count}); each needs one cleanup_mechanisms entry.
+    prior_gate:
+      type: [object, 'null']
+      description: Previous round's gate-latch output (verdict, note, ...); null on round 1.
+    prior_check:
+      type: [object, 'null']
+      description: Previous round's findings-cluster-check output (issues); null on round 1.
+    __loom: {}
+    __task: {}
+  required: [workspace_abs, audit_dir, findings_path, codemod_candidates, prior_gate, prior_check, __loom, __task]
+output:
+  $ref: ../../schemas/finding-clusters.yaml

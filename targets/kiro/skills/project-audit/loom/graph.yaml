@@ -1,15 +1,17 @@
 # ============================================================
 # project-audit: ingest -> project-overview (subgraph, m scale) and
 # surface scan in parallel -> score-guidelines (metrics + 0-3 verdicts) ->
-# 13 audit-guideline instances (ref) explaining the verdicts ->
-# findings-merge -> revise loop (proposal-draft header, gate-latch
-# latch, fuel 3) -> publish-output (suggest-only guard). Validate:
+# 13 audit-guideline instances (ref, gs01-gs08 static, gd01-gd05
+# dynamic; one agent per guideline, one parallel batch) explaining the
+# verdicts -> findings-merge -> revise loop (findings-cluster header,
+# findings-cluster-check, gate-latch latch, fuel 3) -> publish-output
+# (suggest-only guard). Validate:
 #   $LOOM validate <skill-root> --graph <abs>/loom/graph.yaml
 # ============================================================
 tasks:
 - id: ingest-input
   kind: tool
-  version: 2
+  version: 3
 - id: workspace-overview
   kind: subgraph
   version: 1
@@ -32,7 +34,7 @@ tasks:
     audit_dir: ${task:ingest-input:audit_dir}
 - id: score-guidelines
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - workspace-overview
@@ -43,9 +45,9 @@ tasks:
     entrypoints: ${task:workspace-overview:entrypoints}
     fallback_build_cmd: ${task:workspace-overview:fallback_build_cmd}
     fallback_test_cmd: ${task:workspace-overview:fallback_test_cmd}
-- id: audit-guideline-g01
+- id: audit-guideline-gs01
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -53,9 +55,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G01
-    guideline_file: guidelines/guideline-01-corrections-become-code.md
-    verdict: ${task:score-guidelines:g01}
+    guideline_id: GS01
+    guideline_file: guidelines/guideline-gs01-structure-encodes-context.md
+    verdict: ${task:score-guidelines:gs01}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -69,9 +71,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g02
+- id: audit-guideline-gs02
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -79,9 +81,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G02
-    guideline_file: guidelines/guideline-02-pristine-codebase.md
-    verdict: ${task:score-guidelines:g02}
+    guideline_id: GS02
+    guideline_file: guidelines/guideline-gs02-risk-zones-are-explicit.md
+    verdict: ${task:score-guidelines:gs02}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -95,9 +97,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g03
+- id: audit-guideline-gs03
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -105,9 +107,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G03
-    guideline_file: guidelines/guideline-03-ban-nuance-heavy-apis.md
-    verdict: ${task:score-guidelines:g03}
+    guideline_id: GS03
+    guideline_file: guidelines/guideline-gs03-feature-map.md
+    verdict: ${task:score-guidelines:gs03}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -121,9 +123,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g04
+- id: audit-guideline-gs04
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -131,9 +133,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G04
-    guideline_file: guidelines/guideline-04-structure-encodes-context.md
-    verdict: ${task:score-guidelines:g04}
+    guideline_id: GS04
+    guideline_file: guidelines/guideline-gs04-corrections-become-code.md
+    verdict: ${task:score-guidelines:gs04}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -147,9 +149,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g05
+- id: audit-guideline-gs05
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -157,9 +159,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G05
-    guideline_file: guidelines/guideline-05-ban-most-comments.md
-    verdict: ${task:score-guidelines:g05}
+    guideline_id: GS05
+    guideline_file: guidelines/guideline-gs05-ban-nuance-heavy-apis.md
+    verdict: ${task:score-guidelines:gs05}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -173,9 +175,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g06
+- id: audit-guideline-gs06
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -183,9 +185,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G06
-    guideline_file: guidelines/guideline-06-lint-messages-name-the-fix.md
-    verdict: ${task:score-guidelines:g06}
+    guideline_id: GS06
+    guideline_file: guidelines/guideline-gs06-lint-messages-name-the-fix.md
+    verdict: ${task:score-guidelines:gs06}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -199,9 +201,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g07
+- id: audit-guideline-gs07
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -209,9 +211,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G07
-    guideline_file: guidelines/guideline-07-runnable-observable-code.md
-    verdict: ${task:score-guidelines:g07}
+    guideline_id: GS07
+    guideline_file: guidelines/guideline-gs07-pristine-codebase.md
+    verdict: ${task:score-guidelines:gs07}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -225,9 +227,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g08
+- id: audit-guideline-gs08
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -235,9 +237,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G08
-    guideline_file: guidelines/guideline-08-feature-map.md
-    verdict: ${task:score-guidelines:g08}
+    guideline_id: GS08
+    guideline_file: guidelines/guideline-gs08-ban-most-comments.md
+    verdict: ${task:score-guidelines:gs08}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -251,9 +253,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g09
+- id: audit-guideline-gd01
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -261,9 +263,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G09
-    guideline_file: guidelines/guideline-09-layered-verification.md
-    verdict: ${task:score-guidelines:g09}
+    guideline_id: GD01
+    guideline_file: guidelines/guideline-gd01-runnable-observable-code.md
+    verdict: ${task:score-guidelines:gd01}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -277,9 +279,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g10
+- id: audit-guideline-gd02
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -287,9 +289,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G10
-    guideline_file: guidelines/guideline-10-review-verification-artifacts.md
-    verdict: ${task:score-guidelines:g10}
+    guideline_id: GD02
+    guideline_file: guidelines/guideline-gd02-inner-loop-first.md
+    verdict: ${task:score-guidelines:gd02}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -303,9 +305,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g11
+- id: audit-guideline-gd03
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -313,9 +315,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G11
-    guideline_file: guidelines/guideline-11-inner-loop-first.md
-    verdict: ${task:score-guidelines:g11}
+    guideline_id: GD03
+    guideline_file: guidelines/guideline-gd03-layered-verification.md
+    verdict: ${task:score-guidelines:gd03}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -329,9 +331,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g12
+- id: audit-guideline-gd04
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -339,9 +341,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G12
-    guideline_file: guidelines/guideline-12-agent-self-verification.md
-    verdict: ${task:score-guidelines:g12}
+    guideline_id: GD04
+    guideline_file: guidelines/guideline-gd04-agent-self-verification.md
+    verdict: ${task:score-guidelines:gd04}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -355,9 +357,9 @@ tasks:
     domains: ${task:workspace-overview:domains}
     summaries_store: ${task:workspace-overview:summaries_store}
     summaries_usage: ${task:workspace-overview:summaries_usage}
-- id: audit-guideline-g13
+- id: audit-guideline-gd05
   kind: agent
-  version: 3
+  version: 4
   ref: audit-guideline
   depends_on_all:
   - ingest-input
@@ -365,9 +367,9 @@ tasks:
   - scan-agent-surface
   - score-guidelines
   input:
-    guideline_id: G13
-    guideline_file: guidelines/guideline-13-risk-zones-are-explicit.md
-    verdict: ${task:score-guidelines:g13}
+    guideline_id: GD05
+    guideline_file: guidelines/guideline-gd05-review-verification-artifacts.md
+    verdict: ${task:score-guidelines:gd05}
     workspace_abs: ${task:ingest-input:workspace_abs}
     surface_path: ${task:scan-agent-surface:surface_path}
     languages: ${task:workspace-overview:languages}
@@ -383,75 +385,69 @@ tasks:
     summaries_usage: ${task:workspace-overview:summaries_usage}
 - id: findings-merge
   kind: tool
-  version: 3
+  version: 4
   depends_on_all:
   - ingest-input
   - score-guidelines
-  - audit-guideline-g01
-  - audit-guideline-g02
-  - audit-guideline-g03
-  - audit-guideline-g04
-  - audit-guideline-g05
-  - audit-guideline-g06
-  - audit-guideline-g07
-  - audit-guideline-g08
-  - audit-guideline-g09
-  - audit-guideline-g10
-  - audit-guideline-g11
-  - audit-guideline-g12
-  - audit-guideline-g13
+  - audit-guideline-gs01
+  - audit-guideline-gs02
+  - audit-guideline-gs03
+  - audit-guideline-gs04
+  - audit-guideline-gs05
+  - audit-guideline-gs06
+  - audit-guideline-gs07
+  - audit-guideline-gs08
+  - audit-guideline-gd01
+  - audit-guideline-gd02
+  - audit-guideline-gd03
+  - audit-guideline-gd04
+  - audit-guideline-gd05
   input:
     workspace_abs: ${task:ingest-input:workspace_abs}
     audit_dir: ${task:ingest-input:audit_dir}
-    report_g01: ${task:audit-guideline-g01}
-    report_g02: ${task:audit-guideline-g02}
-    report_g03: ${task:audit-guideline-g03}
-    report_g04: ${task:audit-guideline-g04}
-    report_g05: ${task:audit-guideline-g05}
-    report_g06: ${task:audit-guideline-g06}
-    report_g07: ${task:audit-guideline-g07}
-    report_g08: ${task:audit-guideline-g08}
-    report_g09: ${task:audit-guideline-g09}
-    report_g10: ${task:audit-guideline-g10}
-    report_g11: ${task:audit-guideline-g11}
-    report_g12: ${task:audit-guideline-g12}
-    report_g13: ${task:audit-guideline-g13}
+    report_gs01: ${task:audit-guideline-gs01}
+    report_gs02: ${task:audit-guideline-gs02}
+    report_gs03: ${task:audit-guideline-gs03}
+    report_gs04: ${task:audit-guideline-gs04}
+    report_gs05: ${task:audit-guideline-gs05}
+    report_gs06: ${task:audit-guideline-gs06}
+    report_gs07: ${task:audit-guideline-gs07}
+    report_gs08: ${task:audit-guideline-gs08}
+    report_gd01: ${task:audit-guideline-gd01}
+    report_gd02: ${task:audit-guideline-gd02}
+    report_gd03: ${task:audit-guideline-gd03}
+    report_gd04: ${task:audit-guideline-gd04}
+    report_gd05: ${task:audit-guideline-gd05}
     verdicts: ${task:score-guidelines}
     history_key: ${task:ingest-input:history_key}
     cache_mode: ${task:ingest-input:cache_mode}
-- id: proposal-draft
+- id: findings-cluster
   kind: agent
-  version: 2
+  version: 1
   depends_on_all:
   - ingest-input
   - findings-merge
-  - scan-agent-surface
   input:
     workspace_abs: ${task:ingest-input:workspace_abs}
     audit_dir: ${task:ingest-input:audit_dir}
     findings_path: ${task:findings-merge:findings_path}
-    surface_path: ${task:scan-agent-surface:surface_path}
-    instruction_files: ${task:scan-agent-surface:instruction_files}
     codemod_candidates: ${task:findings-merge:codemod_candidates}
     prior_gate: ${task:gate-latch@prev}
-    prior_check: ${task:proposal-check@prev}
-- id: proposal-check
+    prior_check: ${task:findings-cluster-check@prev}
+- id: findings-cluster-check
   kind: tool
-  version: 2
+  version: 1
   depends_on_all:
-  - proposal-draft
+  - findings-cluster
   input:
-    workspace_abs: ${task:ingest-input:workspace_abs}
-    audit_dir: ${task:ingest-input:audit_dir}
-    surface_path: ${task:scan-agent-surface:surface_path}
     findings_path: ${task:findings-merge:findings_path}
-    proposal: ${task:proposal-draft}
+    clustering: ${task:findings-cluster}
     codemod_candidates: ${task:findings-merge:codemod_candidates}
 - id: report-render
   kind: tool
-  version: 3
+  version: 4
   depends_on_all:
-  - proposal-check
+  - findings-cluster-check
   input:
     workspace_abs: ${task:ingest-input:workspace_abs}
     audit_dir: ${task:ingest-input:audit_dir}
@@ -460,9 +456,8 @@ tasks:
     by_guideline: ${task:findings-merge:by_guideline}
     dropped_citations: ${task:findings-merge:dropped_citations}
     empty_auditors: ${task:findings-merge:empty_auditors}
-    proposal: ${task:proposal-draft}
-    patch_path: ${task:proposal-check:patch_path}
-    issues: ${task:proposal-check:issues}
+    clustering: ${task:findings-cluster}
+    issues: ${task:findings-cluster-check:issues}
     comment_stats: ${task:scan-agent-surface:comment_stats}
     languages: ${task:workspace-overview:languages}
     build_system: ${task:workspace-overview:build_system}
@@ -471,30 +466,28 @@ tasks:
     top_dirs: ${task:workspace-overview:top_dirs}
 - id: audit-gate
   kind: human
-  version: 1
+  version: 2
   depends_on_all:
   - report-render
   input:
     report_path: ${task:report-render:report_path}
-    patch_path: ${task:proposal-check:patch_path}
     finding_count: ${task:report-render:finding_count}
-    issues: ${task:proposal-check:issues}
+    issues: ${task:findings-cluster-check:issues}
 - id: gate-latch
   kind: tool
-  version: 2
+  version: 3
   depends_on_all:
   - audit-gate
   input:
     verdict: ${task:audit-gate:verdict}
     note: ${task:audit-gate:note}
     report_path: ${task:report-render:report_path}
-    patch_path: ${task:proposal-check:patch_path}
     audit_dir: ${task:ingest-input:audit_dir}
     finding_count: ${task:report-render:finding_count}
-    issues: ${task:proposal-check:issues}
+    issues: ${task:findings-cluster-check:issues}
 - id: publish-output
   kind: tool
-  version: 2
+  version: 3
   depends_on_all:
   - gate-latch
   - ingest-input
@@ -504,8 +497,6 @@ tasks:
     verdict: ${task:gate-latch:verdict}
     note: ${task:gate-latch:note}
     report_path: ${task:gate-latch:report_path}
-    patch_path: ${task:gate-latch:patch_path}
-    proposed_dir: ${task:gate-latch:proposed_dir}
     finding_count: ${task:gate-latch:finding_count}
     findings_path: ${task:findings-merge:findings_path}
     history_key: ${task:ingest-input:history_key}
@@ -515,6 +506,6 @@ tasks:
     summaries_total: ${task:workspace-overview:summaries_total}
 latches:
 - task: gate-latch
-  header: proposal-draft
+  header: findings-cluster
   fuel: 3
   while_: ${task:gate-latch:verdict} == 'revise'

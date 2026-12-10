@@ -1,4 +1,4 @@
-# G09 Layered verification
+# GD03 Layered verification
 
 **Statement.** Layer verification beyond example tests where it pays:
 property-based tests for pure logic and parsers, model checking for concurrency
@@ -51,7 +51,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G09; skip rungs marked not applicable.
+Stop at the first rung that enforces GD03; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Separate pure logic from I/O so parsers, serialisers, and

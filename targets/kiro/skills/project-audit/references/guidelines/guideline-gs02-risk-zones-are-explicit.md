@@ -1,4 +1,4 @@
-# G13 Risk zones are explicit
+# GS02 Risk zones are explicit
 
 **Statement.** One-way-door paths (data loss, migrations, infra, deploy,
 databases) are listed and gated; two-way-door paths are open to autonomous merge
@@ -44,7 +44,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G13; skip rungs marked not applicable.
+Stop at the first rung that enforces GS02; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Not applicable.

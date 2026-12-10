@@ -1,4 +1,4 @@
-# G02 Pristine codebase
+# GS07 Pristine codebase
 
 **Statement.** Keep the codebase free of the patterns agents should not copy.
 Banning an anti-pattern means linting new uses and removing the old ones.
@@ -50,7 +50,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G02; skip rungs marked not applicable.
+Stop at the first rung that enforces GS07; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Delete dead code and duplicated helpers so one way
@@ -61,5 +61,5 @@ Prose needs a `no_check_reason`.
 3. Test or check: Add a CI check that fails when the suppression or baseline
    count grows.
 4. CLI or directory structure: Give each split god file one directory per
-   feature (G04).
-5. AGENTS.md prose: Nothing; a ban in prose alone is a G02 finding.
+   feature (GS01).
+5. AGENTS.md prose: Nothing; a ban in prose alone is a GS07 finding.

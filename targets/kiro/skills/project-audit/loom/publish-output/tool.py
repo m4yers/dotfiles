@@ -47,7 +47,7 @@ def publish_output(inp: PublishOutputInput) -> PublishOutputOutput:
         raise RuntimeError(f"workspace changed during audit: {inp.workspace_abs}\n{status}")
     saved = inp.verdict == "accept" and inp.cache_mode in CACHE_WRITE_MODES
     if inp.verdict == "accept":
-        fix = ("report.md and agents-md.patch are already written; rerun with "
+        fix = ("report.md is already written; rerun with "
                "cache_mode=read-only or bypass to skip the baseline save")
         try:
             subprocess.run(
@@ -63,8 +63,6 @@ def publish_output(inp: PublishOutputInput) -> PublishOutputOutput:
                                f"{CACHE_TIMEOUT_SECONDS}s; {fix}") from exc
     return PublishOutputOutput(
         report_path=inp.report_path,
-        patch_path=inp.patch_path,
-        proposed_dir=inp.proposed_dir,
         verdict=inp.verdict,
         finding_count=inp.finding_count,
         rounds=_rounds(Path(inp.loom.workdir)),

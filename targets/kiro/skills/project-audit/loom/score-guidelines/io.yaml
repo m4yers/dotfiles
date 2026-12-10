@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -7,7 +7,7 @@ input:
     audit_dir: {type: string}
     entrypoints:
       type: array
-      description: workspace-overview entrypoints; their count is the G12 app count.
+      description: workspace-overview entrypoints; their count is the GD04 app count.
     fallback_build_cmd: {type: string}
     fallback_test_cmd: {type: string}
   required: [surface_path, audit_dir, entrypoints, fallback_build_cmd, fallback_test_cmd]
@@ -17,18 +17,18 @@ output:
   properties:
     scores_path:
       type: string
-      description: Absolute `<audit_dir>/scores.json`, the g01-g13 verdicts as one object.
-    g01: {$ref: ../../schemas/verdict.yaml}
-    g02: {$ref: ../../schemas/verdict.yaml}
-    g03: {$ref: ../../schemas/verdict.yaml}
-    g04: {$ref: ../../schemas/verdict.yaml}
-    g05: {$ref: ../../schemas/verdict.yaml}
-    g06: {$ref: ../../schemas/verdict.yaml}
-    g07: {$ref: ../../schemas/verdict.yaml}
-    g08: {$ref: ../../schemas/verdict.yaml}
-    g09: {$ref: ../../schemas/verdict.yaml}
-    g10: {$ref: ../../schemas/verdict.yaml}
-    g11: {$ref: ../../schemas/verdict.yaml}
-    g12: {$ref: ../../schemas/verdict.yaml}
-    g13: {$ref: ../../schemas/verdict.yaml}
-  required: [scores_path, g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13]
+      description: Absolute `<audit_dir>/scores.json`, the gs01-gs08, gd01-gd05 verdicts as one object.
+    gs01: {$ref: ../../schemas/verdict.yaml}
+    gs02: {$ref: ../../schemas/verdict.yaml}
+    gs03: {$ref: ../../schemas/verdict.yaml}
+    gs04: {$ref: ../../schemas/verdict.yaml}
+    gs05: {$ref: ../../schemas/verdict.yaml}
+    gs06: {$ref: ../../schemas/verdict.yaml}
+    gs07: {$ref: ../../schemas/verdict.yaml}
+    gs08: {$ref: ../../schemas/verdict.yaml}
+    gd01: {$ref: ../../schemas/verdict.yaml}
+    gd02: {$ref: ../../schemas/verdict.yaml}
+    gd03: {$ref: ../../schemas/verdict.yaml}
+    gd04: {$ref: ../../schemas/verdict.yaml}
+    gd05: {$ref: ../../schemas/verdict.yaml}
+  required: [scores_path, gs01, gs02, gs03, gs04, gs05, gs06, gs07, gs08, gd01, gd02, gd03, gd04, gd05]

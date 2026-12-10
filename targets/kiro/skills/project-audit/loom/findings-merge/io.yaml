@@ -1,11 +1,11 @@
-version: 3
+version: 4
 input:
   type: object
   additionalProperties: false
   properties:
     workspace_abs: {type: string}
     audit_dir: {type: string}
-    report_g01:
+    report_gs01:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -16,7 +16,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g02:
+    report_gs02:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -27,7 +27,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g03:
+    report_gs03:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -38,7 +38,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g04:
+    report_gs04:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -49,7 +49,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g05:
+    report_gs05:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -60,7 +60,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g06:
+    report_gs06:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -71,7 +71,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g07:
+    report_gs07:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -82,7 +82,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g08:
+    report_gs08:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -93,7 +93,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g09:
+    report_gd01:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -104,7 +104,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g10:
+    report_gd02:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -115,7 +115,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g11:
+    report_gd03:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -126,7 +126,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g12:
+    report_gd04:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -137,7 +137,7 @@ input:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
-    report_g13:
+    report_gd05:
       type: object
       additionalProperties: false
       required: [guideline_id, summary, findings]
@@ -150,36 +150,36 @@ input:
             $ref: ../../schemas/finding.yaml
     verdicts:
       type: object
-      description: score-guidelines output; g01-g13 hold each guideline's verdict.
-      required: [g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13]
+      description: score-guidelines output; gs01-gs08, gd01-gd05 hold each guideline's verdict.
+      required: [gs01, gs02, gs03, gs04, gs05, gs06, gs07, gs08, gd01, gd02, gd03, gd04, gd05]
       properties:
-        g01: {$ref: ../../schemas/verdict.yaml}
-        g02: {$ref: ../../schemas/verdict.yaml}
-        g03: {$ref: ../../schemas/verdict.yaml}
-        g04: {$ref: ../../schemas/verdict.yaml}
-        g05: {$ref: ../../schemas/verdict.yaml}
-        g06: {$ref: ../../schemas/verdict.yaml}
-        g07: {$ref: ../../schemas/verdict.yaml}
-        g08: {$ref: ../../schemas/verdict.yaml}
-        g09: {$ref: ../../schemas/verdict.yaml}
-        g10: {$ref: ../../schemas/verdict.yaml}
-        g11: {$ref: ../../schemas/verdict.yaml}
-        g12: {$ref: ../../schemas/verdict.yaml}
-        g13: {$ref: ../../schemas/verdict.yaml}
+        gs01: {$ref: ../../schemas/verdict.yaml}
+        gs02: {$ref: ../../schemas/verdict.yaml}
+        gs03: {$ref: ../../schemas/verdict.yaml}
+        gs04: {$ref: ../../schemas/verdict.yaml}
+        gs05: {$ref: ../../schemas/verdict.yaml}
+        gs06: {$ref: ../../schemas/verdict.yaml}
+        gs07: {$ref: ../../schemas/verdict.yaml}
+        gs08: {$ref: ../../schemas/verdict.yaml}
+        gd01: {$ref: ../../schemas/verdict.yaml}
+        gd02: {$ref: ../../schemas/verdict.yaml}
+        gd03: {$ref: ../../schemas/verdict.yaml}
+        gd04: {$ref: ../../schemas/verdict.yaml}
+        gd05: {$ref: ../../schemas/verdict.yaml}
     history_key:
       type: string
       description: ingest-input cache key of the previous run's findings.json.
     cache_mode:
       type: string
       enum: [read-write, read-only, write-only, bypass]
-  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11, report_g12, report_g13, verdicts, history_key, cache_mode]
+  required: [workspace_abs, audit_dir, report_gs01, report_gs02, report_gs03, report_gs04, report_gs05, report_gs06, report_gs07, report_gs08, report_gd01, report_gd02, report_gd03, report_gd04, report_gd05, verdicts, history_key, cache_mode]
 output:
   type: object
   additionalProperties: false
   properties:
     findings_path:
       type: string
-      description: 'Absolute `<audit_dir>/findings.json`, shaped `{"findings": [finding...]}` in fix-ladder order.'
+      description: 'Absolute `<audit_dir>/findings.json`, shaped `{"findings": [finding...]}`, static findings outside-in by scope, then dynamic.'
     total: {type: integer}
     by_severity:
       type: object
@@ -194,18 +194,14 @@ output:
       items:
         type: object
         additionalProperties: false
-        required: [guideline_id, adherence, count, metrics, failed_conditions]
+        required: [guideline_id, block, adherence, count]
         properties:
           guideline_id: {type: string}
+          block:
+            type: string
+            enum: [static, dynamic]
           adherence: {type: integer}
           count: {type: integer}
-          metrics:
-            type: object
-            description: score-guidelines metric values for the guideline.
-          failed_conditions:
-            type: array
-            items: {type: object}
-            description: score-guidelines failed_conditions for the guideline.
     dropped_citations:
       type: array
       items:
@@ -238,9 +234,9 @@ output:
           items:
             type: object
             additionalProperties: false
-            required: [title, guideline_id, evidence]
+            required: [summary, guideline_id, evidence]
             properties:
-              title: {type: string}
+              summary: {type: string}
               guideline_id: {type: string}
               evidence:
                 type: array

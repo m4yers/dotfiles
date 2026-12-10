@@ -1,4 +1,4 @@
-# generated from io.yaml v2 by $LOOM task io-python — do not edit
+# generated from io.yaml v3 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 from loom.engine.reserved import LoomMeta, TaskMeta
@@ -6,14 +6,12 @@ from loom.engine.reserved import LoomMeta, TaskMeta
 
 @dataclass
 class PublishOutputInput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     workspace_abs: str
     workspace_fingerprint: str
     verdict: str
     note: str
     report_path: str
-    patch_path: str
-    proposed_dir: str
     finding_count: int
     findings_path: str
     history_key: str
@@ -31,8 +29,6 @@ class PublishOutputInput:
             verdict=d["verdict"],
             note=d["note"],
             report_path=d["report_path"],
-            patch_path=d["patch_path"],
-            proposed_dir=d["proposed_dir"],
             finding_count=d["finding_count"],
             findings_path=d["findings_path"],
             history_key=d["history_key"],
@@ -50,8 +46,6 @@ class PublishOutputInput:
         out["verdict"] = self.verdict
         out["note"] = self.note
         out["report_path"] = self.report_path
-        out["patch_path"] = self.patch_path
-        out["proposed_dir"] = self.proposed_dir
         out["finding_count"] = self.finding_count
         out["findings_path"] = self.findings_path
         out["history_key"] = self.history_key
@@ -65,10 +59,8 @@ class PublishOutputInput:
 
 @dataclass
 class PublishOutputOutput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     report_path: str
-    patch_path: str
-    proposed_dir: str
     verdict: str
     finding_count: int
     rounds: int
@@ -82,8 +74,6 @@ class PublishOutputOutput:
     def from_dict(cls, d: dict) -> "PublishOutputOutput":
         return cls(
             report_path=d["report_path"],
-            patch_path=d["patch_path"],
-            proposed_dir=d["proposed_dir"],
             verdict=d["verdict"],
             finding_count=d["finding_count"],
             rounds=d["rounds"],
@@ -97,8 +87,6 @@ class PublishOutputOutput:
     def to_dict(self) -> dict:
         out: dict = {}
         out["report_path"] = self.report_path
-        out["patch_path"] = self.patch_path
-        out["proposed_dir"] = self.proposed_dir
         out["verdict"] = self.verdict
         out["finding_count"] = self.finding_count
         out["rounds"] = self.rounds

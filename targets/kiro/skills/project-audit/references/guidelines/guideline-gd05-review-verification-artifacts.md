@@ -1,4 +1,4 @@
-# G10 Review verification artifacts
+# GD05 Review verification artifacts
 
 **Statement.** Review verification artifacts (test results, property
 counterexamples, screenshots, traces, benchmark output) instead of reading diffs
@@ -43,7 +43,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G10; skip rungs marked not applicable.
+Stop at the first rung that enforces GD05; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Not applicable.

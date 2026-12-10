@@ -1,11 +1,20 @@
-"""findings-merge: contract checks, citation oracle, dedupe, and fix-ladder ordering.
+"""findings-merge: contract checks, citation oracle, dedupe, and block-then-scope ordering.
 
 Fails when a finding id or guideline_ids[0] does not match its report's
 guideline, an id repeats, a finding's metric is not one of its guideline's
 metrics, a failed condition at the level above the score has no finding with
 its metric, prose lacks a no_check_reason, a finding has
 neither fix.change nor prose.text, or fix.change names no fix.enforced_by
-check without a prose.no_check_reason.
+check without a prose.no_check_reason. Also fails when a static finding has
+no scope, an AGENTS.md finding's scope is not `project`, a GD finding not
+about AGENTS.md sets a scope, a summary spans lines or runs past
+SUMMARY_MAX_CHARS, or a detail runs past DETAIL_MAX_CHARS or cites a
+path:line.
+
+Sets each finding's block: `static` for GS guidelines and for AGENTS.md
+findings from any guideline, `dynamic` otherwise. Orders static findings
+outside-in by scope (project, package, file, function, block, line), then
+dynamic findings; severity then id break ties.
 
 Sets each finding's severity from the score-guidelines verdict: the lowest
 adherence-scale level whose condition on the finding's metric fails (1 high,
@@ -29,12 +38,12 @@ from pathlib import Path
 
 from io_types import FindingsMergeInput, FindingsMergeOutput
 
-# 14 = exclusive bound for G01-G13; must match references/guidelines/ and
-# the report_gNN inputs in findings-merge/io.yaml.
-GUIDELINE_IDS = [f"G{n:02d}" for n in range(1, 14)]
+# GS01-GS08 static, GD01-GD05 dynamic; must match references/guidelines/ and
+# the report_<id> inputs in findings-merge/io.yaml.
+GUIDELINE_IDS = [f"GS{n:02d}" for n in range(1, 9)] + [f"GD{n:02d}" for n in range(1, 6)]
 
 # 10: above ~10 cleanup sites a mechanical transform (codemod or script) is
-# cheaper and safer than agent hand edits; proposal-draft must name one.
+# cheaper and safer than agent hand edits; findings-cluster must name one.
 CODEMOD_CLEANUP_THRESHOLD = 10
 
 _CACHE_SH = Path.home() / ".kiro" / "skills" / "home" / "cache" / "scripts" / "cache.sh"
@@ -42,15 +51,16 @@ _CACHE_SH = Path.home() / ".kiro" / "skills" / "home" / "cache" / "scripts" / "c
 # 30s: one cache read of a findings.json; a hang means the cache is broken.
 CACHE_TIMEOUT_SECONDS = 30
 
-# Fix ladder: code/API changes first, prose-only last. Lower rank sorts first.
-FIX_LADDER = {
-    "code": 0, "api": 0, "comment-removal": 0,
-    "lint": 1, "dependency-rule": 1, "test": 1, "verification": 1,
-    "cli": 2, "structure": 2,
-    "process": 3,
-}
-# Rank for a finding whose only remedy is AGENTS.md prose.
-PROSE_RANK = 4
+# Static finding scopes, outside-in; earlier sorts first.
+SCOPES = ["project", "package", "file", "function", "block", "line"]
+
+BLOCK_ORDER = {"static": 0, "dynamic": 1}
+
+# 120 chars: one report line for the summary.
+SUMMARY_MAX_CHARS = 120
+
+# 600 chars: two to four sentences of detail.
+DETAIL_MAX_CHARS = 600
 
 SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
 
@@ -58,6 +68,8 @@ SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
 LEVEL_SEVERITY = {1: "high", 2: "medium", 3: "low"}
 
 EVIDENCE_RE = re.compile(r"^(?P<path>[^:]+):(?P<start>\d+)(?:-(?P<end>\d+))?$")
+
+PATH_LINE_RE = re.compile(r"[\w-]+(?:/[\w.-]+|\.[A-Za-z]\w*)+:\d+")
 
 
 class _LineCounts:
@@ -84,10 +96,19 @@ class _LineCounts:
         return count is not None and 1 <= start <= end <= count
 
 
-def _rank(finding: dict) -> tuple:
-    prose_only = not finding["fix"]["change"].strip() and finding["prose"]["text"].strip()
-    ladder = PROSE_RANK if prose_only else FIX_LADDER[finding["fix"]["kind"]]
-    return (ladder, SEVERITY_RANK[finding["severity"]], finding["id"])
+def _is_agents_md(f: dict) -> bool:
+    if not f["fix"]["change"].strip() and f["prose"]["text"].strip():
+        return True
+    return any(ref.split(":")[0].endswith("AGENTS.md") for ref in f["evidence"] + f["fix"]["cleanup"])
+
+
+def _block(gid: str, f: dict) -> str:
+    return "static" if gid.startswith("GS") or _is_agents_md(f) else "dynamic"
+
+
+def _rank(f: dict) -> tuple:
+    scope = SCOPES.index(f["scope"]) if f["scope"] else 0
+    return (BLOCK_ORDER[f["block"]], scope, SEVERITY_RANK[f["severity"]], f["id"])
 
 
 def _merge_into(base: dict, other: dict) -> None:
@@ -148,7 +169,7 @@ def _trend(findings: list[dict], previous: list | None) -> dict:
     for f, key in zip(findings, cur_keys):
         (unchanged if any(_matches(key, k) for k in prev_keys) else new).append(f["id"])
     fixed = [
-        {"title": f["title"], "guideline_id": f["guideline_ids"][0], "evidence": f["evidence"]}
+        {"summary": f["summary"], "guideline_id": f["guideline_ids"][0], "evidence": f["evidence"]}
         for f, key in zip(previous, prev_keys)
         if not any(_matches(key, k) for k in cur_keys)
     ]
@@ -191,6 +212,23 @@ def _contract_errors(gid: str, findings: list[dict], seen: set[str], verdict: di
                 and not f["prose"]["no_check_reason"].strip()):
             errors.append(f"{gid}: finding {fid} has fix.change but empty fix.enforced_by "
                           "and no prose.no_check_reason")
+        agents_md = _is_agents_md(f)
+        if _block(gid, f) == "static" and not f["scope"]:
+            errors.append(f"{gid}: static finding {fid} has empty scope; set one of {SCOPES}")
+        if agents_md and f["scope"] != "project":
+            errors.append(f"{gid}: AGENTS.md finding {fid} has scope {f['scope']!r}; set scope project")
+        if gid.startswith("GD") and not agents_md and f["scope"]:
+            errors.append(f"{gid}: dynamic finding {fid} has scope {f['scope']!r}; set scope \"\"")
+        if "\n" in f["summary"] or len(f["summary"]) > SUMMARY_MAX_CHARS:
+            errors.append(f"{gid}: finding {fid} summary must be one line of at most "
+                          f"{SUMMARY_MAX_CHARS} chars; move the rest to detail")
+        if PATH_LINE_RE.search(f["summary"]):
+            errors.append(f"{gid}: finding {fid} summary cites a path:line; move it to evidence")
+        if len(f["detail"]) > DETAIL_MAX_CHARS:
+            errors.append(f"{gid}: finding {fid} detail exceeds {DETAIL_MAX_CHARS} chars; "
+                          "cut it to two to four sentences")
+        if PATH_LINE_RE.search(f["detail"]):
+            errors.append(f"{gid}: finding {fid} detail cites a path:line; move it to evidence")
     return errors
 
 
@@ -216,16 +254,16 @@ def findings_merge(inp: FindingsMergeInput) -> FindingsMergeOutput:
             if good:
                 kept.append({**f, "evidence": good, "fix": {**f["fix"], "cleanup": list(f["fix"]["cleanup"])},
                              "guideline_ids": list(f["guideline_ids"]),
-                             "severity": _severity(f, verdicts[gid])})
+                             "severity": _severity(f, verdicts[gid]),
+                             "block": _block(gid, f)})
     findings = sorted(_dedupe(kept), key=_rank)
     findings_path = Path(inp.audit_dir) / "findings.json"
     findings_path.write_text(json.dumps({"findings": findings}, indent=2) + "\n", encoding="utf-8")
     by_severity = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITY_RANK}
     by_guideline = [
-        {"guideline_id": gid, "adherence": verdicts[gid]["adherence"],
-         "count": sum(1 for f in findings if gid in f["guideline_ids"]),
-         "metrics": verdicts[gid]["metrics"],
-         "failed_conditions": verdicts[gid]["failed_conditions"]}
+        {"guideline_id": gid, "block": "static" if gid.startswith("GS") else "dynamic",
+         "adherence": verdicts[gid]["adherence"],
+         "count": sum(1 for f in findings if gid in f["guideline_ids"])}
         for gid in GUIDELINE_IDS
     ]
     return FindingsMergeOutput(

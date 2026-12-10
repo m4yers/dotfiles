@@ -1,4 +1,4 @@
-# G08 Feature map
+# GS03 Feature map
 
 **Statement.** Keep a feature map: a maintained list of the system's features,
 the names used for them, and where each lives in the code. Keep the intent
@@ -53,7 +53,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G08; skip rungs marked not applicable.
+Stop at the first rung that enforces GS03; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Rename the places where one concept carries different

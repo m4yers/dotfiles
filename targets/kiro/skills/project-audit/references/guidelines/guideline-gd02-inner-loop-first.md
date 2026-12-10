@@ -1,4 +1,4 @@
-# G11 Inner loop first
+# GD02 Inner loop first
 
 **Statement.** Fix the inner loop (fast local build, test, lint, and run) before
 automating the outer loop (agents opening PRs, background agents, CI bots).
@@ -44,7 +44,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G11; skip rungs marked not applicable.
+Stop at the first rung that enforces GD02; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Not applicable.

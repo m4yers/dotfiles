@@ -1,17 +1,16 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
   properties:
     report_path: {type: string}
-    patch_path: {type: string}
     finding_count: {type: integer}
     issues:
       type: array
       items: {type: string}
     __loom: {}
     __task: {}
-  required: [report_path, patch_path, finding_count, issues, __loom, __task]
+  required: [report_path, finding_count, issues, __loom, __task]
 output:
   type: object
   additionalProperties: false

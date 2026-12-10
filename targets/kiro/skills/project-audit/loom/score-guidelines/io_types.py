@@ -1,11 +1,11 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class ScoreGuidelinesInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     surface_path: str
     audit_dir: str
     entrypoints: list
@@ -34,55 +34,55 @@ class ScoreGuidelinesInput:
 
 @dataclass
 class ScoreGuidelinesOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     scores_path: str
-    g01: dict
-    g02: dict
-    g03: dict
-    g04: dict
-    g05: dict
-    g06: dict
-    g07: dict
-    g08: dict
-    g09: dict
-    g10: dict
-    g11: dict
-    g12: dict
-    g13: dict
+    gs01: dict
+    gs02: dict
+    gs03: dict
+    gs04: dict
+    gs05: dict
+    gs06: dict
+    gs07: dict
+    gs08: dict
+    gd01: dict
+    gd02: dict
+    gd03: dict
+    gd04: dict
+    gd05: dict
 
     @classmethod
     def from_dict(cls, d: dict) -> "ScoreGuidelinesOutput":
         return cls(
             scores_path=d["scores_path"],
-            g01=d["g01"],
-            g02=d["g02"],
-            g03=d["g03"],
-            g04=d["g04"],
-            g05=d["g05"],
-            g06=d["g06"],
-            g07=d["g07"],
-            g08=d["g08"],
-            g09=d["g09"],
-            g10=d["g10"],
-            g11=d["g11"],
-            g12=d["g12"],
-            g13=d["g13"],
+            gs01=d["gs01"],
+            gs02=d["gs02"],
+            gs03=d["gs03"],
+            gs04=d["gs04"],
+            gs05=d["gs05"],
+            gs06=d["gs06"],
+            gs07=d["gs07"],
+            gs08=d["gs08"],
+            gd01=d["gd01"],
+            gd02=d["gd02"],
+            gd03=d["gd03"],
+            gd04=d["gd04"],
+            gd05=d["gd05"],
         )
 
     def to_dict(self) -> dict:
         out: dict = {}
         out["scores_path"] = self.scores_path
-        out["g01"] = self.g01
-        out["g02"] = self.g02
-        out["g03"] = self.g03
-        out["g04"] = self.g04
-        out["g05"] = self.g05
-        out["g06"] = self.g06
-        out["g07"] = self.g07
-        out["g08"] = self.g08
-        out["g09"] = self.g09
-        out["g10"] = self.g10
-        out["g11"] = self.g11
-        out["g12"] = self.g12
-        out["g13"] = self.g13
+        out["gs01"] = self.gs01
+        out["gs02"] = self.gs02
+        out["gs03"] = self.gs03
+        out["gs04"] = self.gs04
+        out["gs05"] = self.gs05
+        out["gs06"] = self.gs06
+        out["gs07"] = self.gs07
+        out["gs08"] = self.gs08
+        out["gd01"] = self.gd01
+        out["gd02"] = self.gd02
+        out["gd03"] = self.gd03
+        out["gd04"] = self.gd04
+        out["gd05"] = self.gd05
         return out

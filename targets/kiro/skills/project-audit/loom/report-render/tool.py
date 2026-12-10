@@ -9,8 +9,6 @@ import json
 import subprocess
 from pathlib import Path
 
-import yaml
-
 from io_types import ReportRenderInput, ReportRenderOutput
 
 _SKILL = Path(__file__).resolve().parents[2]
@@ -18,32 +16,30 @@ _TEMPLATE = _SKILL / "templates" / "report.md.j2"
 _RENDER = Path.home() / ".kiro" / "skills" / "home" / "template" / "scripts" / "render.sh"
 _SECURE_LLM_TEMPLATES = Path.home() / ".kiro" / "skills" / "home" / "secure-llm" / "templates"
 
-# Fix-kind order the report groups findings by; mirrors findings-merge's ladder.
-LADDER_KINDS = [
-    "code", "api", "comment-removal", "lint", "dependency-rule", "test",
-    "verification", "cli", "structure", "process",
-]
-
-# A kind missing here would drop its findings from every report group.
-_FIX_KINDS = set(yaml.safe_load((_SKILL / "schemas" / "finding.yaml").read_text(encoding="utf-8"))
-                 ["properties"]["fix"]["properties"]["kind"]["enum"])
-if set(LADDER_KINDS) != _FIX_KINDS:
-    raise RuntimeError(
-        f"LADDER_KINDS {sorted(LADDER_KINDS)} != schemas/finding.yaml fix.kind enum {sorted(_FIX_KINDS)}")
-
 # Trust ladder: (level, name, cumulative minimum adherence per guideline).
 # Mirrors the Trust ladder section of references/guidelines.md.
 TRUST_LEVELS = [
     (1, "read-only", {}),
-    (2, "act on tasks", {"G07": 2, "G11": 2, "G12": 2}),
-    (3, "own an outcome", {"G07": 2, "G11": 2, "G12": 2, "G01": 2, "G09": 2, "G10": 2}),
-    (4, "merge own PRs", {"G07": 2, "G11": 3, "G12": 3, "G01": 2, "G09": 2, "G10": 2, "G13": 2}),
+    (2, "act on tasks", {"GD01": 2, "GD02": 2, "GD04": 2}),
+    (3, "own an outcome", {"GD01": 2, "GD02": 2, "GD04": 2, "GS04": 2, "GD03": 2, "GD05": 2}),
+    (4, "merge own PRs", {"GD01": 2, "GD02": 3, "GD04": 3, "GS04": 2, "GD03": 2, "GD05": 2, "GS02": 2}),
+]
+
+# Static finding scopes, outside-in, with their report headings; mirrors
+# findings-merge SCOPES.
+SCOPE_LABELS = [
+    ("project", "Project structure"),
+    ("package", "Packages and folders"),
+    ("file", "Files"),
+    ("function", "Functions"),
+    ("block", "Code blocks and comments"),
+    ("line", "Code lines"),
 ]
 
 # Level whose agents may merge their own PRs, outside risk zones only.
 MERGE_LEVEL = 4
 
-# G13 adherence below which risk zones are not listed, so no area is merge-safe.
+# GS02 adherence below which risk zones are not listed, so no area is merge-safe.
 RISK_ZONES_LISTED = 2
 
 # 60s: one template render; a hang means the renderer is broken.
@@ -63,14 +59,22 @@ def _head(workspace: str) -> str:
     return proc.stdout.strip() if proc.returncode == 0 else ""
 
 
+def _table(headers: list[str], rows: list[list]) -> list[str]:
+    cells = [headers] + [[str(c) for c in row] for row in rows]
+    widths = [max(len(r[i]) for r in cells) for i in range(len(headers))]
+    lines = ["| " + " | ".join(c.ljust(w) for c, w in zip(r, widths)) + " |" for r in cells]
+    lines.insert(1, "|" + "|".join("-" * (w + 2) for w in widths) + "|")
+    return lines
+
+
 def _trust(by_guideline: list, risk_zones: list[dict], top_dirs: list) -> dict:
     adherence = {g["guideline_id"]: g["adherence"] for g in by_guideline}
     level, name = next((lv, nm) for lv, nm, minima in reversed(TRUST_LEVELS)
                        if all(adherence.get(g, 0) >= m for g, m in minima.items()))
     human = [z["path"] for z in risk_zones]
-    if adherence.get("G13", 0) < RISK_ZONES_LISTED:
+    if adherence.get("GS02", 0) < RISK_ZONES_LISTED:
         merge_ok: list[str] = []
-        verdict = "Risk zones must be listed and gated (G13) before agents merge anywhere."
+        verdict = "Risk zones must be listed and gated (GS02) before agents merge anywhere."
     elif level < MERGE_LEVEL:
         merge_ok = []
         verdict = f"Trust level {name!r} does not allow merging; keep a human on every PR."
@@ -86,13 +90,15 @@ def _trust(by_guideline: list, risk_zones: list[dict], top_dirs: list) -> dict:
 def report_render(inp: ReportRenderInput) -> ReportRenderOutput:
     findings = json.loads(Path(inp.findings_path).read_text(encoding="utf-8"))["findings"]
     surface = json.loads(Path(inp.surface_path).read_text(encoding="utf-8"))
-    dismissed = set(inp.proposal["dismissed_finding_ids"])
+    dismissed = set(inp.clustering["dismissed_finding_ids"])
     live = [f for f in findings if f["id"] not in dismissed]
-    prose_only = [f for f in live if not f["fix"]["change"].strip() and f["prose"]["text"].strip()]
-    groups = [
-        {"kind": kind, "findings": [f for f in live if f["fix"]["kind"] == kind and f not in prose_only]}
-        for kind in LADDER_KINDS
+    static_groups = [
+        {"label": label, "findings": [f for f in live if f["block"] == "static" and f["scope"] == scope]}
+        for scope, label in SCOPE_LABELS
     ]
+    scoreboard = _table(["Guideline", "Block", "Adherence (0-3)", "Findings"],
+                        [[g["guideline_id"], g["block"], g["adherence"], g["count"]]
+                         for g in inp.by_guideline])
     counts = {k: len(surface[k]) for k in (
         "instruction_files", "lint_configs", "dep_rule_configs", "ci_files",
         "verification_tools", "cli_entrypoints", "feature_map_paths", "skill_files",
@@ -107,17 +113,15 @@ def report_render(inp: ReportRenderInput) -> ReportRenderOutput:
         "test_system": inp.test_system,
         "surface_counts": counts,
         "comment_stats": inp.comment_stats,
-        "by_guideline": inp.by_guideline,
-        "groups": [g for g in groups if g["findings"]],
-        "prose_only": prose_only,
+        "scoreboard": scoreboard,
+        "static_groups": [g for g in static_groups if g["findings"]],
+        "dynamic": [f for f in live if f["block"] == "dynamic"],
         "dismissed": [f for f in findings if f["id"] in dismissed],
-        "proposals": inp.proposal["proposals"],
-        "patch_path": inp.patch_path,
         "issues": inp.issues,
         "dropped_citations": inp.dropped_citations,
         "empty_auditors": inp.empty_auditors,
-        "clusters": inp.proposal["clusters"],
-        "mechanisms": {m["finding_id"]: m for m in inp.proposal["cleanup_mechanisms"]},
+        "clusters": inp.clustering["clusters"],
+        "mechanisms": {m["finding_id"]: m for m in inp.clustering["cleanup_mechanisms"]},
         "trend": inp.trend,
         "skill_files": surface["skill_files"],
         "risk_zone_paths": surface["risk_zone_paths"],
@@ -130,6 +134,7 @@ def report_render(inp: ReportRenderInput) -> ReportRenderOutput:
     vars_path.write_text(json.dumps(variables, indent=2), encoding="utf-8")
     proc = subprocess.run(
         [str(_RENDER), "--template", str(_TEMPLATE), "--json-vars", str(vars_path),
+         "--include-dir", str(_TEMPLATE.parent),
          "--include-dir", str(_SECURE_LLM_TEMPLATES),
          "--trim-blocks", "--lstrip-blocks"],
         capture_output=True, text=True, timeout=RENDER_TIMEOUT_SECONDS,

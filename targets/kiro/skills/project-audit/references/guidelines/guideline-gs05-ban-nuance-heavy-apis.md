@@ -1,4 +1,4 @@
-# G03 Ban nuance-heavy APIs
+# GS05 Ban nuance-heavy APIs
 
 **Statement.** Ban APIs that need nuance to use well (raw SQL strings, manual
 locking, raw threads, unchecked casts, direct HTTP clients, time and randomness
@@ -46,7 +46,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G03; skip rungs marked not applicable.
+Stop at the first rung that enforces GS05; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Add or name the wrapper (query builder, lock helper, task

@@ -126,7 +126,7 @@ SKILL_ROOT_GLOBS = [
 # inline recipes that belong in a script.
 SHELL_FENCE_RE = re.compile(r"^\s*```\s*(bash|sh|shell|zsh)\b")
 
-# 20: enough god-file candidates for G02 without listing every source file.
+# 20: enough god-file candidates for GS07 without listing every source file.
 LARGEST_FILES_TOP_N = 20
 
 # Test files by name across the common frameworks.
@@ -187,18 +187,18 @@ COMMENT_PREFIXES = {
     ".lua": ("--",), ".sql": ("--",), ".hs": ("--",),
 }
 
-# 1000 lines: above this a source file is a god-file candidate (G02).
+# 1000 lines: above this a source file is a god-file candidate (GS07).
 GOD_FILE_LINES = 1000
 
-# Lint suppression comments (G02).
+# Lint suppression comments (GS07).
 SUPPRESSION_RE = re.compile(
     r"\bnoqa\b|eslint-disable|#\[allow\(|\bnolint\b|NOLINT|@SuppressWarnings|"
     r"type:\s*ignore|rubocop:disable|pylint:\s*disable")
 
-# Files that grandfather lint violations (G02).
+# Files that grandfather lint violations (GS07).
 BASELINE_GLOBS = ["*baseline*", "*allowlist*", ".eslint-todo*", ".rubocop_todo.yml"]
 
-# Nuance-heavy API call sites per source extension (G03): raw SQL execute,
+# Nuance-heavy API call sites per source extension (GS05): raw SQL execute,
 # raw threads, manual locks, direct HTTP clients, wall clock, unseeded RNG.
 _RAW_PY = (r"\bcursor\.execute\(|\bthreading\.(?:Thread|Lock|RLock)\(|"
            r"\brequests\.(?:get|post|put|patch|delete|request)\(|\burllib\.request\.|"
@@ -222,76 +222,82 @@ RAW_API_RES = {
     ".cpp": re.compile(_RAW_C), ".hpp": re.compile(_RAW_C),
 }
 
-# Banned-API / restricted-import entries in lint or dependency configs (G03).
+# Banned-API / restricted-import entries in lint or dependency configs (GS05).
 RESTRICTED_IMPORT_RE = re.compile(
     r"no-restricted-imports|no-restricted-modules|banned-api|flake8-tidy-imports|"
     r"\bdepguard\b|forbiddenImports|disallowed-methods|disallowed-types|"
     r"^\s*type\s*=\s*forbidden", re.MULTILINE)
 
-# Catch-all directory names (G04).
+# Catch-all directory names (GS01).
 CATCH_ALL_DIRS = {"utils", "util", "misc", "common", "helpers", "shared"}
 
-# Issue id on a marker line: ABC-123, #123, or a URL (G05).
+# Issue id on a marker line: ABC-123, #123, or a URL (GS08).
 ISSUE_ID_RE = re.compile(r"\b[A-Z][A-Z0-9]+-\d+\b|#\d+\b|https?://")
 
-# Comment body that parses as code (G05).
+# Comment body that parses as code (GS08).
 COMMENTED_CODE_RE = re.compile(
     r"[;{})]\s*$|^(?:if|for|while|return|def|class|import|from|function|const|let|"
     r"var|fn|func|public|private)\b")
 
-# Lint rules that catch markers or commented-out code (G05).
+# Lint rules that catch markers or commented-out code (GS08).
 MARKER_CHECK_RE = re.compile(
     r"[\"']ERA\d*[\"']|[\"']FIX\d*[\"']|[\"']TD\d*[\"']|\bfixme\b|"
     r"no-warning-comments|\bgodox\b")
 
 # 40 chars: long enough that a message prefix found in a test file is that
-# message, short enough to survive f-string interpolation after it (G06).
+# message, short enough to survive f-string interpolation after it (GS06).
 TESTED_MESSAGE_PREFIX_CHARS = 40
 
-# 3 chars: shorter invocation spellings (`ci`, `t`) match unrelated CI words (G11).
+# 3 chars: shorter invocation spellings (`ci`, `t`) match unrelated CI words (GD02).
 MIN_INVOCATION_CHARS = 3
 
-# Directories whose files count as custom check scripts (G06).
+# Directories whose files count as custom check scripts (GS06).
 CHECK_DIRS = {"scripts", "tools", "lint", "ci", "hack"}
 
-# A check error message: an error sink plus a string literal of 8+ chars (G06).
+# 8 chars: shorter literals are format codes, flags, or keys (`%s: %d`, `--json`),
+# too short to tell the user what failed or name a fix, so they are not check
+# messages (GS06).
+MIN_CHECK_MESSAGE_CHARS = 8
+
+# A check error message: an error sink plus a string literal of
+# MIN_CHECK_MESSAGE_CHARS+ chars (GS06).
 CHECK_SINK_RE = re.compile(
     r">&2|sys\.stderr|console\.error|eprintln!|log\.Fatal|\bpanic\(|"
     r"raise \w*(?:Error|Exception)\(|sys\.exit\(\s*[\"'f]")
-STRING_LITERAL_RE = re.compile(r"[\"']([^\"']{8,})[\"']")
+STRING_LITERAL_RE = re.compile(r"[\"']([^\"']{%d,})[\"']" % MIN_CHECK_MESSAGE_CHARS)
 
-# A message that names its fix (G06).
+# A message that names its fix (GS06).
 FIX_CUE_RE = re.compile(r"\buse\b|\brun\b|\binstead\b|\breplace\b|\bmove to\b|`[^`]+`",
                         re.IGNORECASE)
 
-# A script that emits JSON (G07, G12).
+# A script that emits JSON (GD01, GD04).
 JSON_OUT_RE = re.compile(r"json\.dumps?\(|--json|JSON\.stringify|\bjq\b|serde_json|encoding/json")
 
-# Property-based or model-checking imports in a test file (G09).
+# Property-based or model-checking imports in a test file (GD03).
 PROPERTY_IMPORT_RE = re.compile(
     r"\bhypothesis\b|fast-check|fast_check|\bproptest\b|quickcheck|\bjqwik\b|"
     r"pgregory\.net/rapid")
 
-# Source-file stems that mark a risk module (G09).
+# Source-file stems that mark a risk module (GD03).
 RISK_MODULE_RE = re.compile(
     r"pars|serial|codec|encod|decod|proto|state|lock|concurr|money|price|crypto|auth",
     re.IGNORECASE)
 
-# CI commands that run tests (G10).
+# CI commands that run tests (GD05).
 CI_TEST_RE = re.compile(
     r"\btest\b|pytest|jest|vitest|cargo test|go test|\btox\b|\bnox\b|ctest|"
     r"gradle\S* test|mvn\S* (?:test|verify)")
 
-# CI lines that publish artifacts, and lines that fail on a missing one (G10).
+# CI lines that publish artifacts, and lines that fail on a missing one (GD05).
 ARTIFACT_RE = re.compile(
     r"upload-artifact|^\s*artifacts:|^\s*reports:|--junitxml|\bjunit\b|codecov|"
     r"coverage\S*\s+(?:upload|report)", re.MULTILINE)
 ARTIFACT_REQUIRED_RE = re.compile(r"if-no-files-found:\s*error")
 
-# CI path filters and approval gates (G13).
+# CI path filters and approval gates (GS02).
 CI_GATE_RE = re.compile(r"^\s*(?:paths|changes|environment):", re.MULTILINE)
 
-# PR / MR templates and the evidence they ask for (G10).
+# PR / MR templates and the evidence they ask for (GD05).
 PR_TEMPLATE_GLOBS = [
     ".github/pull_request_template.md", ".github/PULL_REQUEST_TEMPLATE.md",
     ".github/PULL_REQUEST_TEMPLATE/*", "PULL_REQUEST_TEMPLATE.md",
@@ -303,7 +309,7 @@ PR_EVIDENCE_RE = re.compile(r"test|screenshot|trace|benchmark|evidence", re.IGNO
 BACKTICK_RE = re.compile(r"`([^`\s]+)`")
 LINK_RE = re.compile(r"\]\(([^)\s#]+)")
 
-# Instruction rules a linter, type, or test could enforce (G01).
+# Instruction rules a linter, type, or test could enforce (GS04).
 ENFORCEABLE_RE = re.compile(r"\b(?:always|never|must|do not|don't|avoid|only use)\b",
                             re.IGNORECASE)
 
@@ -417,7 +423,7 @@ def _cli_entrypoints(root: Path, rel: str) -> list[dict]:
 
 def _comment_stats(root: Path, files: list[str]) -> tuple[dict, list[dict], dict]:
     """Comment stats, the LARGEST_FILES_TOP_N source files by line count, and
-    per-source-file facts for the G02-G05 metrics."""
+    per-source-file facts for the GS01, GS05, GS07, GS08 metrics."""
     per_lang: dict[str, dict] = {}
     markers = []
     sizes = []
@@ -562,17 +568,17 @@ def _invocations(cli: list[dict]) -> dict[str, str]:
     return out
 
 
-# CI lines that set up the job rather than run a check (G11 parity).
+# CI lines that set up the job rather than run a check (GD02 parity).
 CI_SETUP_RE = re.compile(
     r"^(?:uses:|git |cd |echo |export |source |set |pip install|python -m pip|"
     r"npm (?:ci|install)|yarn install|pnpm install|apt|sudo |brew |curl |wget |mkdir )")
 
-# Entrypoint names that run the local checks, and fast variants (G11).
+# Entrypoint names that run the local checks, and fast variants (GD02).
 LOCAL_CHECK_RE = re.compile(r"\b(?:check|ci|verify|test|lint)\b|^(?:check|ci|verify|test|lint)",
                             re.IGNORECASE)
 FAST_TARGET_RE = re.compile(r"-fast\b|\bfast-|\bquick\b|\bunit\b", re.IGNORECASE)
 
-# Verification entrypoints and benchmark entrypoints (G12).
+# Verification entrypoints and benchmark entrypoints (GD04).
 VERIFY_NAME_RE = re.compile(r"verify|smoke|e2e|bench|perf", re.IGNORECASE)
 BENCH_NAME_RE = re.compile(r"bench|perf", re.IGNORECASE)
 

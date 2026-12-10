@@ -6,7 +6,7 @@ required: [guideline_id, adherence, metrics, failed_conditions]
 properties:
   guideline_id:
     type: string
-    pattern: "^G(0[1-9]|1[0-3])$"
+    pattern: "^(GS0[1-8]|GD0[1-5])$"
   adherence:
     type: integer
     minimum: 0

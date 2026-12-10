@@ -1,0 +1,21 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    findings_path: {type: string}
+    clustering:
+      $ref: ../../schemas/finding-clusters.yaml
+    codemod_candidates:
+      type: array
+      description: findings-merge codemod_candidates ({finding_id, cleanup_count}).
+  required: [findings_path, clustering, codemod_candidates]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    issues:
+      type: array
+      items: {type: string}
+      description: Failed checks, one line each; [] when clean.
+  required: [issues]

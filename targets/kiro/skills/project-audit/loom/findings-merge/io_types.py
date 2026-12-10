@@ -1,26 +1,26 @@
-# generated from io.yaml v3 by $LOOM task io-python — do not edit
+# generated from io.yaml v4 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class FindingsMergeInput:
-    VERSION: ClassVar[int] = 3
+    VERSION: ClassVar[int] = 4
     workspace_abs: str
     audit_dir: str
-    report_g01: dict
-    report_g02: dict
-    report_g03: dict
-    report_g04: dict
-    report_g05: dict
-    report_g06: dict
-    report_g07: dict
-    report_g08: dict
-    report_g09: dict
-    report_g10: dict
-    report_g11: dict
-    report_g12: dict
-    report_g13: dict
+    report_gs01: dict
+    report_gs02: dict
+    report_gs03: dict
+    report_gs04: dict
+    report_gs05: dict
+    report_gs06: dict
+    report_gs07: dict
+    report_gs08: dict
+    report_gd01: dict
+    report_gd02: dict
+    report_gd03: dict
+    report_gd04: dict
+    report_gd05: dict
     verdicts: dict
     history_key: str
     cache_mode: str
@@ -30,19 +30,19 @@ class FindingsMergeInput:
         return cls(
             workspace_abs=d["workspace_abs"],
             audit_dir=d["audit_dir"],
-            report_g01=d["report_g01"],
-            report_g02=d["report_g02"],
-            report_g03=d["report_g03"],
-            report_g04=d["report_g04"],
-            report_g05=d["report_g05"],
-            report_g06=d["report_g06"],
-            report_g07=d["report_g07"],
-            report_g08=d["report_g08"],
-            report_g09=d["report_g09"],
-            report_g10=d["report_g10"],
-            report_g11=d["report_g11"],
-            report_g12=d["report_g12"],
-            report_g13=d["report_g13"],
+            report_gs01=d["report_gs01"],
+            report_gs02=d["report_gs02"],
+            report_gs03=d["report_gs03"],
+            report_gs04=d["report_gs04"],
+            report_gs05=d["report_gs05"],
+            report_gs06=d["report_gs06"],
+            report_gs07=d["report_gs07"],
+            report_gs08=d["report_gs08"],
+            report_gd01=d["report_gd01"],
+            report_gd02=d["report_gd02"],
+            report_gd03=d["report_gd03"],
+            report_gd04=d["report_gd04"],
+            report_gd05=d["report_gd05"],
             verdicts=d["verdicts"],
             history_key=d["history_key"],
             cache_mode=d["cache_mode"],
@@ -52,19 +52,19 @@ class FindingsMergeInput:
         out: dict = {}
         out["workspace_abs"] = self.workspace_abs
         out["audit_dir"] = self.audit_dir
-        out["report_g01"] = self.report_g01
-        out["report_g02"] = self.report_g02
-        out["report_g03"] = self.report_g03
-        out["report_g04"] = self.report_g04
-        out["report_g05"] = self.report_g05
-        out["report_g06"] = self.report_g06
-        out["report_g07"] = self.report_g07
-        out["report_g08"] = self.report_g08
-        out["report_g09"] = self.report_g09
-        out["report_g10"] = self.report_g10
-        out["report_g11"] = self.report_g11
-        out["report_g12"] = self.report_g12
-        out["report_g13"] = self.report_g13
+        out["report_gs01"] = self.report_gs01
+        out["report_gs02"] = self.report_gs02
+        out["report_gs03"] = self.report_gs03
+        out["report_gs04"] = self.report_gs04
+        out["report_gs05"] = self.report_gs05
+        out["report_gs06"] = self.report_gs06
+        out["report_gs07"] = self.report_gs07
+        out["report_gs08"] = self.report_gs08
+        out["report_gd01"] = self.report_gd01
+        out["report_gd02"] = self.report_gd02
+        out["report_gd03"] = self.report_gd03
+        out["report_gd04"] = self.report_gd04
+        out["report_gd05"] = self.report_gd05
         out["verdicts"] = self.verdicts
         out["history_key"] = self.history_key
         out["cache_mode"] = self.cache_mode
@@ -73,7 +73,7 @@ class FindingsMergeInput:
 
 @dataclass
 class FindingsMergeOutput:
-    VERSION: ClassVar[int] = 3
+    VERSION: ClassVar[int] = 4
     findings_path: str
     total: int
     by_severity: dict

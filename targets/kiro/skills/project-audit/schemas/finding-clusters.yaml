@@ -1,0 +1,51 @@
+# Finding clusters. Emitted by findings-cluster; checked by
+# findings-cluster-check; summarised by report-render.
+type: object
+additionalProperties: false
+required: [dismissed_finding_ids, clusters, cleanup_mechanisms]
+properties:
+  dismissed_finding_ids:
+    type: array
+    items: {type: string}
+    description: Finding ids the user dismissed through the gate note.
+  clusters:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [cause, finding_ids, fix]
+      properties:
+        cause:
+          type: string
+          minLength: 1
+          description: Root cause the findings share across guidelines.
+        finding_ids:
+          type: array
+          minItems: 2
+          items: {type: string}
+          description: Findings this cause explains; each finding sits in at most one cluster.
+        fix:
+          type: string
+          minLength: 1
+          description: The one change that resolves every finding in the cluster.
+    description: Root causes shared by findings across guidelines; singletons stay unclustered.
+  cleanup_mechanisms:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [finding_id, mechanism, tool, command]
+      properties:
+        finding_id: {type: string, minLength: 1}
+        mechanism:
+          type: string
+          enum: [codemod, script]
+        tool:
+          type: string
+          minLength: 1
+          description: Transform tool, e.g. libcst, ast-grep, comby, semgrep --autofix, jscodeshift, cargo fix.
+        command:
+          type: string
+          minLength: 1
+          description: Command that applies the cleanup across the finding's fix.cleanup sites.
+    description: One mechanical cleanup per findings-merge codemod candidate.

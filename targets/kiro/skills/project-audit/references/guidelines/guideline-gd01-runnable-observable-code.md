@@ -1,4 +1,4 @@
-# G07 Runnable, observable code
+# GD01 Runnable, observable code
 
 **Statement.** Give agents runnable, observable code: reusable, tested CLIs for
 building, running, seeding, and inspecting the system, with structured output.
@@ -57,7 +57,7 @@ every lower level's; level 0 otherwise.
 
 ## Fix ladder
 
-Stop at the first rung that enforces G07; skip rungs marked not applicable.
+Stop at the first rung that enforces GD01; skip rungs marked not applicable.
 Prose needs a `no_check_reason`.
 
 1. Code or API change: Build one CLI with named subcommands for build, run,
