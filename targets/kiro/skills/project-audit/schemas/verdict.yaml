@@ -1,0 +1,28 @@
+# One guideline's computed score. Produced by score-guidelines; read by the
+# matching audit-guideline instance, findings-merge, and report-render.
+type: object
+additionalProperties: false
+required: [guideline_id, adherence, metrics, failed_conditions]
+properties:
+  guideline_id:
+    type: string
+    pattern: "^G(0[1-9]|1[0-3])$"
+  adherence:
+    type: integer
+    minimum: 0
+    maximum: 3
+  metrics:
+    type: object
+    description: Metric name -> value, every metric the guideline file defines.
+  failed_conditions:
+    type: array
+    description: Every adherence-scale condition that does not hold, at any level.
+    items:
+      type: object
+      additionalProperties: false
+      required: [level, condition, metric, value]
+      properties:
+        level: {type: integer}
+        condition: {type: string}
+        metric: {type: string}
+        value: {type: number}

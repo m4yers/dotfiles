@@ -65,6 +65,31 @@ No baseline: no previous accepted run is cached for this workspace.
 | {{ g.guideline_id }} | {{ g.adherence }} | {{ g.count }} |
 {% endfor %}
 
+## Metrics behind each score
+
+Computed by score-guidelines; thresholds live in each guideline file.
+
+{% for g in by_guideline %}
+### {{ g.guideline_id }}: {{ g.adherence }} of 3
+
+| Metric | Value |
+|--------|-------|
+{% for name, value in g.metrics.items() -%}
+| `{{ name }}` | {{ value }} |
+{% endfor %}
+
+{% if g.failed_conditions %}
+Failed conditions:
+
+{% for c in g.failed_conditions %}
+- level {{ c.level }}: `{{ c.condition }}` (actual {{ c.value }})
+{% endfor %}
+{% else %}
+Every condition holds.
+{% endif %}
+
+{% endfor %}
+
 ## Findings by fix
 
 {% for group in groups %}

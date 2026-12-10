@@ -47,11 +47,20 @@ def publish_output(inp: PublishOutputInput) -> PublishOutputOutput:
         raise RuntimeError(f"workspace changed during audit: {inp.workspace_abs}\n{status}")
     saved = inp.verdict == "accept" and inp.cache_mode in CACHE_WRITE_MODES
     if inp.verdict == "accept":
-        subprocess.run(
-            [str(_CACHE_SH), "set", inp.history_key, "--mode", inp.cache_mode],
-            input=Path(inp.findings_path).read_text(encoding="utf-8"),
-            text=True, check=True, timeout=CACHE_TIMEOUT_SECONDS,
-        )
+        fix = ("report.md and agents-md.patch are already written; rerun with "
+               "cache_mode=read-only or bypass to skip the baseline save")
+        try:
+            subprocess.run(
+                [str(_CACHE_SH), "set", inp.history_key, "--mode", inp.cache_mode],
+                input=Path(inp.findings_path).read_text(encoding="utf-8"),
+                capture_output=True, text=True, check=True, timeout=CACHE_TIMEOUT_SECONDS,
+            )
+        except subprocess.CalledProcessError as exc:
+            raise RuntimeError(f"cache set of findings baseline {inp.history_key} failed "
+                               f"(exit {exc.returncode}): {exc.stderr.strip()}; {fix}") from exc
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(f"cache set of findings baseline {inp.history_key} timed out after "
+                               f"{CACHE_TIMEOUT_SECONDS}s; {fix}") from exc
     return PublishOutputOutput(
         report_path=inp.report_path,
         patch_path=inp.patch_path,

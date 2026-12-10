@@ -1,9 +1,16 @@
 """findings-merge: contract checks, citation oracle, dedupe, and fix-ladder ordering.
 
 Fails when a finding id or guideline_ids[0] does not match its report's
-guideline, an id repeats, prose lacks a no_check_reason, a finding has
+guideline, an id repeats, a finding's metric is not one of its guideline's
+metrics, a failed condition at the level above the score has no finding with
+its metric, prose lacks a no_check_reason, a finding has
 neither fix.change nor prose.text, or fix.change names no fix.enforced_by
 check without a prose.no_check_reason.
+
+Sets each finding's severity from the score-guidelines verdict: the lowest
+adherence-scale level whose condition on the finding's metric fails (1 high,
+2 medium, 3 low), low when none fails, high when the metric is "" because no
+scale measures the problem. Adherence comes from the verdicts, not auditors.
 
 Writes <audit_dir>/findings.json as {"findings": [finding...]}, each
 finding shaped by schemas/finding.yaml.
@@ -22,7 +29,7 @@ from pathlib import Path
 
 from io_types import FindingsMergeInput, FindingsMergeOutput
 
-# 14 = exclusive bound for G01-G13; must match references/guidelines.md and
+# 14 = exclusive bound for G01-G13; must match references/guidelines/ and
 # the report_gNN inputs in findings-merge/io.yaml.
 GUIDELINE_IDS = [f"G{n:02d}" for n in range(1, 14)]
 
@@ -46,6 +53,9 @@ FIX_LADDER = {
 PROSE_RANK = 4
 
 SEVERITY_RANK = {"high": 0, "medium": 1, "low": 2}
+
+# Severity of a finding by the lowest scale level whose condition on its metric fails.
+LEVEL_SEVERITY = {1: "high", 2: "medium", 3: "low"}
 
 EVIDENCE_RE = re.compile(r"^(?P<path>[^:]+):(?P<start>\d+)(?:-(?P<end>\d+))?$")
 
@@ -145,11 +155,27 @@ def _trend(findings: list[dict], previous: list | None) -> dict:
     return {"baseline": True, "new": new, "fixed": fixed, "unchanged": unchanged}
 
 
-def _contract_errors(gid: str, findings: list[dict], seen: set[str]) -> list[str]:
+def _severity(finding: dict, verdict: dict) -> str:
+    if not finding["metric"]:
+        return "high"
+    levels = [c["level"] for c in verdict["failed_conditions"] if c["metric"] == finding["metric"]]
+    return LEVEL_SEVERITY[min(levels)] if levels else "low"
+
+
+def _contract_errors(gid: str, findings: list[dict], seen: set[str], verdict: dict) -> list[str]:
     """Auditor contract checks the schema cannot express; one line per failure."""
     errors = []
+    next_level = min(verdict["adherence"] + 1, 3)
+    covered = {f["metric"] for f in findings}
+    for c in verdict["failed_conditions"]:
+        if verdict["adherence"] < 3 and c["level"] == next_level and c["metric"] not in covered:
+            errors.append(f"{gid}: failed condition `{c['condition']}` (level {next_level}) has no "
+                          f"finding with metric {c['metric']!r}; add one per failed condition")
     for f in findings:
         fid = f["id"]
+        if f["metric"] and f["metric"] not in verdict["metrics"]:
+            errors.append(f"{gid}: finding {fid} metric {f['metric']!r} is not a {gid} metric; "
+                          f"use one of {sorted(verdict['metrics'])} or \"\"")
         if not fid.startswith(f"{gid}-"):
             errors.append(f"{gid}: finding id {fid} does not start with {gid}-")
         if f["guideline_ids"][0] != gid:
@@ -172,10 +198,11 @@ def findings_merge(inp: FindingsMergeInput) -> FindingsMergeOutput:
     root = Path(inp.workspace_abs).resolve()
     lines = _LineCounts(root)
     reports = [getattr(inp, f"report_{g.lower()}") for g in GUIDELINE_IDS]
+    verdicts = {g: inp.verdicts[g.lower()] for g in GUIDELINE_IDS}
     errors: list[str] = []
     seen: set[str] = set()
     for gid, report in zip(GUIDELINE_IDS, reports):
-        errors += _contract_errors(gid, report["findings"], seen)
+        errors += _contract_errors(gid, report["findings"], seen, verdicts[gid])
     if errors:
         raise ValueError("auditor findings break the finding contract:\n" + "\n".join(errors))
     kept, dropped, empty = [], [], []
@@ -188,15 +215,18 @@ def findings_merge(inp: FindingsMergeInput) -> FindingsMergeOutput:
                         for e in f["evidence"] if e not in good]
             if good:
                 kept.append({**f, "evidence": good, "fix": {**f["fix"], "cleanup": list(f["fix"]["cleanup"])},
-                             "guideline_ids": list(f["guideline_ids"])})
+                             "guideline_ids": list(f["guideline_ids"]),
+                             "severity": _severity(f, verdicts[gid])})
     findings = sorted(_dedupe(kept), key=_rank)
     findings_path = Path(inp.audit_dir) / "findings.json"
     findings_path.write_text(json.dumps({"findings": findings}, indent=2) + "\n", encoding="utf-8")
     by_severity = {s: sum(1 for f in findings if f["severity"] == s) for s in SEVERITY_RANK}
     by_guideline = [
-        {"guideline_id": gid, "adherence": report["adherence"],
-         "count": sum(1 for f in findings if gid in f["guideline_ids"])}
-        for gid, report in zip(GUIDELINE_IDS, reports)
+        {"guideline_id": gid, "adherence": verdicts[gid]["adherence"],
+         "count": sum(1 for f in findings if gid in f["guideline_ids"]),
+         "metrics": verdicts[gid]["metrics"],
+         "failed_conditions": verdicts[gid]["failed_conditions"]}
+        for gid in GUIDELINE_IDS
     ]
     return FindingsMergeOutput(
         findings_path=str(findings_path),

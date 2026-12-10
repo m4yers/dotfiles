@@ -14,4 +14,5 @@ def gate_latch(inp: GateLatchInput) -> GateLatchOutput:
         patch_path=inp.patch_path,
         proposed_dir=str(Path(inp.audit_dir) / "proposed"),
         finding_count=inp.finding_count,
+        issues=list(inp.issues),
     )

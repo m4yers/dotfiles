@@ -1,9 +1,9 @@
-# One audit finding. Emitted by every audit-guideline instance; checked,
-# merged, and ordered by findings-merge; read by proposal-draft and
-# report-render through findings.json.
+# One audit finding. Emitted by every audit-guideline instance without
+# severity; checked, merged, ordered, and given a severity by findings-merge;
+# read by proposal-draft and report-render through findings.json.
 type: object
 additionalProperties: false
-required: [id, guideline_ids, title, severity, evidence, problem, fix, prose]
+required: [id, guideline_ids, title, metric, evidence, problem, fix, prose]
 properties:
   id:
     type: string
@@ -17,9 +17,19 @@ properties:
       pattern: "^G(0[1-9]|1[0-3])$"
     description: Guidelines the finding violates; findings-merge unions them on dedupe.
   title: {type: string, minLength: 1}
+  metric:
+    type: string
+    pattern: "^[a-z_]*$"
+    description: >-
+      Metric of guideline_ids[0] the finding addresses (see its guideline file);
+      "" for an evidence-signal problem no metric measures.
   severity:
     type: string
     enum: [high, medium, low]
+    description: >-
+      Set by findings-merge, not auditors: lowest scale level whose condition on
+      `metric` fails (1 high, 2 medium, 3 low), low when none fails, high when
+      `metric` is "".
   evidence:
     type: array
     minItems: 1

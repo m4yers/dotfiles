@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -11,7 +11,10 @@ input:
     patch_path: {type: string}
     audit_dir: {type: string}
     finding_count: {type: integer}
-  required: [verdict, note, report_path, patch_path, audit_dir, finding_count]
+    issues:
+      type: array
+      items: {type: string}
+  required: [verdict, note, report_path, patch_path, audit_dir, finding_count, issues]
 output:
   type: object
   additionalProperties: false
@@ -26,4 +29,8 @@ output:
       type: string
       description: Absolute `<audit_dir>/proposed`, root of the drafted AGENTS.md files.
     finding_count: {type: integer}
-  required: [verdict, note, report_path, patch_path, proposed_dir, finding_count]
+    issues:
+      type: array
+      items: {type: string}
+      description: proposal-check issues of the round that left the loop.
+  required: [verdict, note, report_path, patch_path, proposed_dir, finding_count, issues]

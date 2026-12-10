@@ -1,4 +1,4 @@
-version: 2
+version: 3
 input:
   type: object
   additionalProperties: false
@@ -6,6 +6,12 @@ input:
     guideline_id:
       type: string
       enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11, G12, G13]
+    guideline_file:
+      type: string
+      pattern: "^guidelines/guideline-(0[1-9]|1[0-3])-[a-z0-9-]+\\.md$"
+      description: Include path, relative to references/, of the guideline the prompt inlines.
+    verdict:
+      $ref: ../../schemas/verdict.yaml
     workspace_abs: {type: string}
     surface_path: {type: string}
     languages: {type: array}
@@ -21,7 +27,7 @@ input:
     summaries_usage: {type: string}
     __loom: {}
     __task: {}
-  required: [guideline_id, workspace_abs, surface_path, languages, top_dirs, entrypoints, dependencies, build_system, test_system, fallback_build_cmd, fallback_test_cmd, domains, summaries_store, summaries_usage, __loom, __task]
+  required: [guideline_id, guideline_file, verdict, workspace_abs, surface_path, languages, top_dirs, entrypoints, dependencies, build_system, test_system, fallback_build_cmd, fallback_test_cmd, domains, summaries_store, summaries_usage, __loom, __task]
 output:
   type: object
   additionalProperties: false
@@ -29,13 +35,9 @@ output:
     guideline_id:
       type: string
       enum: [G01, G02, G03, G04, G05, G06, G07, G08, G09, G10, G11, G12, G13]
-    adherence:
-      type: integer
-      minimum: 0
-      maximum: 3
     summary: {type: string}
     findings:
       type: array
       items:
         $ref: ../../schemas/finding.yaml
-  required: [guideline_id, adherence, summary, findings]
+  required: [guideline_id, summary, findings]

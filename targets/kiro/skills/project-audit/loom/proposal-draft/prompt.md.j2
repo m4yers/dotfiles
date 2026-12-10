@@ -75,10 +75,10 @@ and singletons stay unclustered.
 5. Write nothing inside `{{ input.workspace_abs }}`. Put finding ids the gate
    note dismisses in `dismissed_finding_ids`.
 6. For each id in the codemod candidates, add exactly one
-   `cleanup_mechanisms[]` entry: `mechanism` `codemod` or `script`, the
-   `tool` (the AST-based codemod tool for the workspace language), and the
-   `command` that
-   applies the cleanup across the finding's `fix.cleanup` sites.
+   `cleanup_mechanisms[]` entry with the `command` that applies the cleanup
+   across the finding's `fix.cleanup` sites. Default to `mechanism: codemod`
+   with `tool: ast-grep`; use `mechanism: script` only when no AST pattern can
+   express the rewrite, and say why in the command's comment.
 
 ## Output
 
@@ -94,4 +94,4 @@ $LOOM output add  "$WD" --task '{{ input.__task.id }}' \
 ```
 
 With no clusters or codemod candidates, pass `--set-json 'clusters=[]'` /
-`--set-json 'cleanup_mechanisms=[]'`; never omit a key.
+`--set-json 'cleanup_mechanisms=[]'`.

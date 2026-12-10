@@ -22,10 +22,18 @@ CACHE_TIMEOUT_SECONDS = 30
 
 
 def _history_key(workspace: Path) -> str:
-    proc = subprocess.run(
-        [str(_CACHE_SH), "key", "--namespace", HISTORY_NAMESPACE, "--part", str(workspace)],
-        capture_output=True, text=True, check=True, timeout=CACHE_TIMEOUT_SECONDS,
-    )
+    fix = f"check `{_CACHE_SH} key --namespace {HISTORY_NAMESPACE} --part <path>` by hand, or rerun with cache_mode=bypass"
+    try:
+        proc = subprocess.run(
+            [str(_CACHE_SH), "key", "--namespace", HISTORY_NAMESPACE, "--part", str(workspace)],
+            capture_output=True, text=True, check=True, timeout=CACHE_TIMEOUT_SECONDS,
+        )
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"cache key for the findings baseline failed (exit {exc.returncode}): "
+                           f"{exc.stderr.strip()}; {fix}") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"cache key for the findings baseline timed out after "
+                           f"{CACHE_TIMEOUT_SECONDS}s; {fix}") from exc
     return f"{proc.stdout.strip()}/findings.json"
 
 

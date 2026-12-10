@@ -1,4 +1,4 @@
-version: 2
+version: 3
 input:
   type: object
   additionalProperties: false
@@ -9,7 +9,11 @@ input:
     surface_path:
       type: string
       description: surface.json; the report shows its per-category counts.
-    by_guideline: {type: array}
+    by_guideline:
+      type: array
+      description: >-
+        findings-merge by_guideline: guideline_id, adherence, count, metrics, and
+        failed_conditions per guideline; the template renders all five.
     dropped_citations: {type: array}
     empty_auditors: {type: array}
     proposal:

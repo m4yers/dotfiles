@@ -1,4 +1,4 @@
-version: 2
+version: 3
 input:
   type: object
   additionalProperties: false
@@ -8,10 +8,9 @@ input:
     report_g01:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -20,10 +19,9 @@ input:
     report_g02:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -32,10 +30,9 @@ input:
     report_g03:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -44,10 +41,9 @@ input:
     report_g04:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -56,10 +52,9 @@ input:
     report_g05:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -68,10 +63,9 @@ input:
     report_g06:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -80,10 +74,9 @@ input:
     report_g07:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -92,10 +85,9 @@ input:
     report_g08:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -104,10 +96,9 @@ input:
     report_g09:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -116,10 +107,9 @@ input:
     report_g10:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -128,10 +118,9 @@ input:
     report_g11:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -140,10 +129,9 @@ input:
     report_g12:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
@@ -152,22 +140,39 @@ input:
     report_g13:
       type: object
       additionalProperties: false
-      required: [guideline_id, adherence, summary, findings]
+      required: [guideline_id, summary, findings]
       properties:
         guideline_id: {type: string}
-        adherence: {type: integer}
         summary: {type: string}
         findings:
           type: array
           items:
             $ref: ../../schemas/finding.yaml
+    verdicts:
+      type: object
+      description: score-guidelines output; g01-g13 hold each guideline's verdict.
+      required: [g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13]
+      properties:
+        g01: {$ref: ../../schemas/verdict.yaml}
+        g02: {$ref: ../../schemas/verdict.yaml}
+        g03: {$ref: ../../schemas/verdict.yaml}
+        g04: {$ref: ../../schemas/verdict.yaml}
+        g05: {$ref: ../../schemas/verdict.yaml}
+        g06: {$ref: ../../schemas/verdict.yaml}
+        g07: {$ref: ../../schemas/verdict.yaml}
+        g08: {$ref: ../../schemas/verdict.yaml}
+        g09: {$ref: ../../schemas/verdict.yaml}
+        g10: {$ref: ../../schemas/verdict.yaml}
+        g11: {$ref: ../../schemas/verdict.yaml}
+        g12: {$ref: ../../schemas/verdict.yaml}
+        g13: {$ref: ../../schemas/verdict.yaml}
     history_key:
       type: string
       description: ingest-input cache key of the previous run's findings.json.
     cache_mode:
       type: string
       enum: [read-write, read-only, write-only, bypass]
-  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11, report_g12, report_g13, history_key, cache_mode]
+  required: [workspace_abs, audit_dir, report_g01, report_g02, report_g03, report_g04, report_g05, report_g06, report_g07, report_g08, report_g09, report_g10, report_g11, report_g12, report_g13, verdicts, history_key, cache_mode]
 output:
   type: object
   additionalProperties: false
@@ -189,11 +194,18 @@ output:
       items:
         type: object
         additionalProperties: false
-        required: [guideline_id, adherence, count]
+        required: [guideline_id, adherence, count, metrics, failed_conditions]
         properties:
           guideline_id: {type: string}
           adherence: {type: integer}
           count: {type: integer}
+          metrics:
+            type: object
+            description: score-guidelines metric values for the guideline.
+          failed_conditions:
+            type: array
+            items: {type: object}
+            description: score-guidelines failed_conditions for the guideline.
     dropped_citations:
       type: array
       items:

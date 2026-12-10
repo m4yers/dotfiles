@@ -1,11 +1,11 @@
-# generated from io.yaml v2 by $LOOM task io-python — do not edit
+# generated from io.yaml v3 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class ReportRenderInput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     workspace_abs: str
     audit_dir: str
     findings_path: str
@@ -67,7 +67,7 @@ class ReportRenderInput:
 
 @dataclass
 class ReportRenderOutput:
-    VERSION: ClassVar[int] = 2
+    VERSION: ClassVar[int] = 3
     report_path: str
     finding_count: int
 

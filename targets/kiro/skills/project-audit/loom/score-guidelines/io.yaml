@@ -1,0 +1,34 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    surface_path: {type: string}
+    audit_dir: {type: string}
+    entrypoints:
+      type: array
+      description: workspace-overview entrypoints; their count is the G12 app count.
+    fallback_build_cmd: {type: string}
+    fallback_test_cmd: {type: string}
+  required: [surface_path, audit_dir, entrypoints, fallback_build_cmd, fallback_test_cmd]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    scores_path:
+      type: string
+      description: Absolute `<audit_dir>/scores.json`, the g01-g13 verdicts as one object.
+    g01: {$ref: ../../schemas/verdict.yaml}
+    g02: {$ref: ../../schemas/verdict.yaml}
+    g03: {$ref: ../../schemas/verdict.yaml}
+    g04: {$ref: ../../schemas/verdict.yaml}
+    g05: {$ref: ../../schemas/verdict.yaml}
+    g06: {$ref: ../../schemas/verdict.yaml}
+    g07: {$ref: ../../schemas/verdict.yaml}
+    g08: {$ref: ../../schemas/verdict.yaml}
+    g09: {$ref: ../../schemas/verdict.yaml}
+    g10: {$ref: ../../schemas/verdict.yaml}
+    g11: {$ref: ../../schemas/verdict.yaml}
+    g12: {$ref: ../../schemas/verdict.yaml}
+    g13: {$ref: ../../schemas/verdict.yaml}
+  required: [scores_path, g01, g02, g03, g04, g05, g06, g07, g08, g09, g10, g11, g12, g13]
