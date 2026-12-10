@@ -4,38 +4,65 @@
 Usage:
   write-retro-item.py --dir DIR --area AREA --action ACTION \
     --severity SEVERITY --title TITLE --detail DETAIL \
-    --evidence EVIDENCE [--target TARGET]
+    --evidence EVIDENCE [--target TARGET] [--session ID]
 
 Arguments:
   --dir        Directory to write the JSON file into
-  --area       skill|steering|prompt
+  --area       code|skill|steering|prompt
   --action     new|update
   --severity   high|medium|low
   --title      Short description
   --detail     What happened and what should change
   --evidence   Relevant conversation context
-  --target     Optional short name for the target
+  --target     Short name for the target; for code, a path relative to
+               the project root (required for --area code)
+  --session    Session id; defaults to the KIRO_SESSION_ID environment
+               variable. A usage error when both are missing.
 
 Output:
   Writes DIR/<YYYYmmdd-HHMMSS-ffffff>.json, a JSON object with these keys:
-    area      str       skill|steering|prompt
+    area      str       code|skill|steering|prompt
     action    str       new|update
     severity  str       high|medium|low
     target    str|null  value of --target, null when omitted
     title     str       value of --title
     detail    str       value of --detail
     evidence  str       value of --evidence
-  Prints the written file path on stdout.
+    session   str       value of --session or KIRO_SESSION_ID
+    root      str       absolute project root: `git rev-parse
+                        --show-toplevel` in the cwd, else the cwd
+  Prints labeled lines on stdout:
+    key: <YYYYmmdd-HHMMSS-ffffff>   the item key; pass it to
+                                    retro-table.sh --delete
+    path: <written file path>
+  then the count line from retro_status.py (none when the folder is empty).
 """
 import argparse
 import json
 import os
+import subprocess
 import sys
 from datetime import datetime
 
-AREAS = {"skill", "steering", "prompt"}
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import retro_status  # noqa: E402
+
+AREAS = {"code", "skill", "steering", "prompt"}
 ACTIONS = {"new", "update"}
 SEVERITIES = {"high", "medium", "low"}
+
+
+def project_root():
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            universal_newlines=True,
+        )
+    except OSError:
+        return os.getcwd()
+    root = out.stdout.strip()
+    return root if out.returncode == 0 and root else os.getcwd()
 
 
 def main():
@@ -50,7 +77,13 @@ def main():
     p.add_argument("--detail", required=True)
     p.add_argument("--evidence", required=True)
     p.add_argument("--target", default=None)
+    p.add_argument("--session", default=retro_status.default_session())
     args = p.parse_args()
+    if not args.session:
+        p.error("--session is required when {} is unset".format(
+            retro_status.SESSION_ENV))
+    if args.area == "code" and not args.target:
+        p.error("--target is required for --area code")
 
     os.makedirs(args.dir, exist_ok=True)
 
@@ -65,13 +98,23 @@ def main():
         "title": args.title,
         "detail": args.detail,
         "evidence": args.evidence,
+        "session": args.session,
+        "root": project_root(),
     }
 
     with open(path, "w") as f:
         json.dump(item, f, indent=2)
         f.write("\n")
 
-    print(path)
+    print("key: {}".format(ts))
+    print("path: {}".format(path))
+    try:
+        line = retro_status.format_line(args.dir, args.session)
+    except OSError as e:
+        print("warning: count failed: {}".format(e), file=sys.stderr)
+        return
+    if line:
+        print(line)
 
 
 if __name__ == "__main__":

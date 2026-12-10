@@ -1,6 +1,6 @@
 # Retro
 
-Track learnings worth encoding into skills, steering, or prompts. Default
+Track learnings worth encoding into code, skills, steering, or prompts. Default
 stance: when the user asks for a fix, fix it. Do not preempt with a retro.
 
 ## When to write
@@ -31,27 +31,44 @@ Write a retro only when the lesson should outlive this session.
 When in doubt, finish the request first. Decide at the end, when the
 durability of the lesson is clear.
 
-If you wrote a retro and the issue was then fixed in the same session,
-delete the file from `~/.kiro/retro/pending/`.
+If the issue is fixed in the same session, delete its item as the fix now
+rule below says (`retro-table.py --decision applied`).
 
-## Ask before writing
+## Propose and queue
 
-Never write a retro unprompted. When a lesson qualifies, end the response
-with the proposed fix and a decision prompt, then STOP and wait:
+When a lesson qualifies, first look for a code or environment fix that
+removes the issue next time: a lint rule, type, script, check, or directory
+rule. Fall back to skill/steering/prompt prose only when no check can
+enforce it, and say why in Why code. Write the item right away per How to
+write, then end the response with:
 
 ```
-**Learning:** <durable rule, one line>
-**Target:** <skill|steering|prompt> <name> (<path>)
-**Proposed fix:** <concrete diff or description>
-→ fix now, or save as retro?
+---
+### 🌱 Retro proposal
+| Field         | Value                                      |
+| ------------- | ------------------------------------------ |
+| Learning      | <durable rule, one line>                   |
+| Target        | `<area> · <target>`                        |
+| Why code      | <why a check enforces it, or why it can't> |
+| Proposed fix  | <concrete diff or description>             |
+
+**→ fix now?** (otherwise it stays queued for retro)
+
+<count line: last stdout line of write-retro-item.py>
+---
 ```
 
-- **fix now**: apply the fix this session per the `retro` skill's Apply
-  Rules, including the autochecks lint for skill changes. Write no retro.
-- **save as retro**: write it per How to write.
-
-One prompt per lesson. If the user ignores the prompt, do not ask again
-and do not write the retro.
+- **fix now**: apply the fix in this session. Code target: edit
+  `<project root>/<target>`, then run the lint/test commands from that
+  project's AGENTS.md or README; ask the user only when none exist. Prose
+  target: follow the `retro` skill's Apply Rules, including autochecks
+  for skills and `LINT_WIDTH` for steering and prompts. Then run
+  `python3 ~/.kiro/skills/home/retro/scripts/retro-table.py --delete <key>
+  --decision applied`, where `<key>` is the file stem of the path
+  write-retro-item.py printed; add `--force-deferred` when the item
+  targets the retro skill itself.
+- No answer or any other reply: the item stays pending for a later `retro`
+  run. One prompt per lesson; do not ask again.
 
 ## How to write
 
@@ -60,26 +77,34 @@ Use the writer script:
 ```bash
 python3 ~/.kiro/skills/home/retro/scripts/write-retro-item.py \
   --dir ~/.kiro/retro/pending/ \
-  --area <skill|steering|prompt> \
+  --area <code|skill|steering|prompt> \
   --action <new|update> \
   --severity <high|medium|low> \
   --title "<title>" --detail "<detail>" \
   --evidence "<evidence>" [--target <name>]
 ```
 
+No `--session` flag: the writer reads `$KIRO_SESSION_ID` and fails if it
+is unset. For code, pass `--target <path relative to the project root>`
+(e.g. `targets/kiro/skills/vault/scripts/x.sh`); the writer records the
+project root on every item.
+
 Pick `area` by routing to where the rule belongs:
 
+0. A check, script, lint or type can enforce it → `code/update` or
+   `code/new`, target = path relative to the project root
 1. Existing skill covers it → `skill/update`, target = skill name
 2. Existing steering file covers it → `steering/update`, target = file
 3. Neither → `skill/new` or `steering/new`
 
-After writing, append at the very end of your response:
+End the response with the count line:
 
 ```
-[RETRO] Learnings so far: N
+🌱 retro: N pending · K this session
 ```
 
-`N` is the file count in `~/.kiro/retro/pending/`. Omit the line if `N=0`.
+Omit ` · K this session` when K = 0, and the line when N = 0. Take it from
+write-retro-item.py's output or
+`python3 ~/.kiro/skills/home/retro/scripts/retro_status.py`.
 
-Once saved, do NOT implement the change. The retro captures intent; acting
-happens when the user runs `retro`.
+Once queued, do NOT implement the change unless the user says fix now.

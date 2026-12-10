@@ -1,13 +1,3 @@
-#!/bin/sh
-# sh re-execs this file under uv (env -S is missing on older coreutils);
-# Python sees the next three lines as a string and ignores them.
-"""":
-exec uv run --quiet --script "$0" "$@"
-"""
-# /// script
-# requires-python = ">=3.8"
-# dependencies = ["rich>=13"]
-# ///
 DOC = """Show, list, count, resolve, or delete pending retro items.
 
 Items are grouped by target: one group per (area, target), and an item with
@@ -16,8 +6,10 @@ severity, then area, then target; items within a group by severity, action,
 then file name. The number N shown in the dashboard is the 1-based position
 in that order; --list and --path use the same numbering. --delete takes the
 stable item key (file stem) instead, so a stale number cannot delete the
-wrong item. Items whose target is the retro skill are flagged deferred,
-because the running flow does not edit itself.
+wrong item. Code items are labeled <basename(root)>/<target>. Items whose
+target is the retro skill, or code items whose root/target resolves inside
+the retro skill dir, are flagged deferred, because the running flow does not
+edit itself.
 
 Modes (default: colored dashboard table):
   --list          JSON array on stdout, one object per item:
@@ -26,12 +18,17 @@ Modes (default: colored dashboard table):
                     group     int   dashboard group number G
                     path      str   absolute path of the JSON file
                     title     str
-                    area      str   skill|steering|prompt ("unknown" if absent)
+                    area      str   code|skill|steering|prompt ("unknown" if
+                                    absent)
                     action    str   new|update ("?" if absent)
                     severity  str   high|medium|low
                     target    str|null
+                    target_path str|null  resolved absolute root/target for
+                                    code items; null otherwise
                     detail    str|null
                     evidence  str|null
+                    root      str|null  project root the item was written in
+                    session   str|null  session id the item was written in
                     deferred  bool  target is the retro skill itself
   --count         number of valid pending items on stdout; with
                   --min-severity S, only items of severity S or higher; with
@@ -39,7 +36,7 @@ Modes (default: colored dashboard table):
   --path N        absolute path of item N on stdout
   --delete KEY... --decision D
                   delete items by key and append one JSON line per item
-                  (decision, key, title, area, action, target) to
+                  (decision, key, title, area, action, target, root) to
                   decisions.jsonl in the folder; prints
                   "deleted: <path>: <title>" per file; a deferred item is
                   refused (exit 2) unless --force-deferred is given
@@ -80,6 +77,9 @@ DECISIONS = ("applied", "skipped", "covered")
 DECISION_LOG = "decisions.jsonl"
 DEFAULT_DIR = Path.home() / ".kiro" / "retro" / "pending"
 SELF_TARGET = "retro"
+# This file is scripts/retro_table/__main__.py; the skill dir is two up.
+SKILL_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__file__)),
+                                          os.pardir, os.pardir))
 
 # Sort order: high first, medium second, low third; 9 = unknown severity sorts last
 SEVERITY_ORDER = {"high": 1, "medium": 2, "low": 3}
@@ -109,6 +109,31 @@ def normalize_target(target):
     return name[: -len(".md")] if name.endswith(".md") else name
 
 
+def label(item):
+    """Display and grouping label: <basename(root)>/<target> for code items."""
+    if item["area"] == "code" and item.get("target"):
+        root = item.get("root") or ""
+        return "{}/{}".format(os.path.basename(root.rstrip("/")), item["target"])
+    return normalize_target(item["target"])
+
+
+def target_path(item):
+    """Resolved absolute path of a code item's root/target, else None."""
+    if item["area"] != "code" or not item["target"] or not item["root"]:
+        return None
+    return os.path.realpath(os.path.join(item["root"], item["target"]))
+
+
+def is_deferred(item):
+    if item["area"] == "code":
+        path = target_path(item)
+        if path is None:
+            return False
+        return path == SKILL_DIR or path.startswith(SKILL_DIR + os.sep)
+    return (item["area"] == "skill" and
+            normalize_target(item["target"]).split("/")[-1] == SELF_TARGET)
+
+
 def load_items(pending):
     """Return (items, had_errors); items are sorted dicts with an id."""
     items = []
@@ -126,6 +151,8 @@ def load_items(pending):
                 "target": d.get("target"),
                 "detail": d.get("detail"),
                 "evidence": d.get("evidence"),
+                "root": d.get("root"),
+                "session": d.get("session"),
             }
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
             # ValueError covers json.JSONDecodeError and bad UTF-8.
@@ -133,8 +160,8 @@ def load_items(pending):
             error("error: {}: {}".format(f, reason))
             had_errors = True
             continue
-        item["deferred"] = (item["area"] == "skill" and
-                            normalize_target(item["target"]).split("/")[-1] == SELF_TARGET)
+        item["target_path"] = target_path(item)
+        item["deferred"] = is_deferred(item)
         items.append(item)
     return group_items(items), had_errors
 
@@ -147,15 +174,14 @@ def group_items(items):
     """Group items by (area, target), order the groups, and number both."""
     groups = {}
     for item in items:
-        target = normalize_target(item["target"])
+        target = label(item)
         key = (item["area"], target if target != "—" else item["path"])
         groups.setdefault(key, []).append(item)
     for members in groups.values():
         members.sort(key=lambda r: (severity_rank(r), r["action"], r["path"]))
     ordered = sorted(
         groups.values(),
-        key=lambda m: (min(severity_rank(r) for r in m), m[0]["area"],
-                       normalize_target(m[0]["target"])),
+        key=lambda m: (min(severity_rank(r) for r in m), m[0]["area"], label(m[0])),
     )
     result = []
     for g, members in enumerate(ordered, 1):
@@ -194,7 +220,7 @@ def delete(items, keys, decision, pending, force_deferred=False):
             sys.exit(2)
     with open(root / DECISION_LOG, "a") as log:
         for item in chosen:
-            fields = ("key", "title", "area", "action", "target")
+            fields = ("key", "title", "area", "action", "target", "root")
             entry = dict({"decision": decision}, **{k: item[k] for k in fields})
             log.write(json.dumps(entry, ensure_ascii=False) + "\n")
     for item in chosen:
@@ -214,16 +240,16 @@ def summary(pending):
             continue
         try:
             e = json.loads(line)
-            label = "{}/{} {}".format(e["area"], e["action"], normalize_target(e["target"]))
-            groups.setdefault(e["decision"], {}).setdefault(label, []).append(e["title"])
+            name = "{}/{} {}".format(e["area"], e["action"], label(e))
+            groups.setdefault(e["decision"], {}).setdefault(name, []).append(e["title"])
         except (ValueError, KeyError, TypeError, AttributeError) as exc:
             reason = "missing key {}".format(exc) if isinstance(exc, KeyError) else exc
             error("error: {}:{}: {}".format(DECISION_LOG, n, reason))
             had_errors = True
     for decision in DECISIONS:
         if decision in groups:
-            parts = ["{} ({})".format(label, "; ".join(titles))
-                     for label, titles in groups[decision].items()]
+            parts = ["{} ({})".format(name, "; ".join(titles))
+                     for name, titles in groups[decision].items()]
             line = Text.assemble((decision.capitalize() + ":", "bold"), " ", ", ".join(parts))
             out.print(line)
     if had_errors:
@@ -254,7 +280,7 @@ def print_table(items):
                                            UNKNOWN_STYLE)
             table.add_row(
                 Text("G{}".format(group)), "", Text(item["area"]), "",
-                Text(normalize_target(item["target"])),
+                Text(label(item)),
                 Text("({} items)".format(len(members))),
                 style="bold " + gstyle,
             )
@@ -262,7 +288,7 @@ def print_table(items):
         finding = item["title"] + (" [deferred: edits retro]" if item["deferred"] else "")
         table.add_row(
             Text(str(item["id"])), icon, Text(item["area"]), Text(item["action"]),
-            Text(normalize_target(item["target"])), Text(finding), style=style,
+            Text(label(item)), Text(finding), style=style,
         )
     out.print(table)
     if any(item["deferred"] for item in items):
@@ -309,7 +335,7 @@ def main():
     items, had_errors = load_items(args.dir)
     if args.list:
         order = ("id", "key", "group", "path", "title", "area", "action", "severity",
-                 "target", "detail", "evidence", "deferred")
+                 "target", "target_path", "detail", "evidence", "root", "session", "deferred")
         print(json.dumps([{k: it[k] for k in order} for it in items], indent=2,
                          ensure_ascii=False))
     elif args.count:

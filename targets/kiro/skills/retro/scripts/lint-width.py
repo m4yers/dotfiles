@@ -8,9 +8,10 @@ lines wrap at 80 chars and table rows may extend to 100. Lines inside
 fenced code blocks and single-line `name:`/`description:` frontmatter keys
 are exempt.
 
-Output: one "<file>:<line>: <length>" per violation on stdout. Exit 0 when
-there are none, 1 when any line is over the limit, 2 when a file cannot be
-read.
+Output: one "<file>:<line>: <length>" per violation on stdout, and
+"<file>: unclosed code fence" when a fence is never closed. Exit 0 when
+there are none, 1 when any line is over the limit or a fence is unclosed, 2
+when a file cannot be read.
 """
 
 import sys
@@ -34,7 +35,7 @@ def lint(path):
             limit = TABLE_LIMIT if line.lstrip().startswith("|") else PROSE_LIMIT
             if len(line) > limit:
                 violations.append((n, len(line)))
-    return violations
+    return violations, in_fence
 
 
 def main():
@@ -44,13 +45,15 @@ def main():
     failed = False
     for path in sys.argv[1:]:
         try:
-            found = lint(path)
+            found, unclosed = lint(path)
         except (OSError, UnicodeDecodeError) as e:
             print("error: {}: {}".format(path, e), file=sys.stderr)
             sys.exit(2)
         for n, length in found:
             print("{}:{}: {}".format(path, n, length))
-        failed = failed or bool(found)
+        if unclosed:
+            print("{}: unclosed code fence".format(path))
+        failed = failed or bool(found) or unclosed
     sys.exit(1 if failed else 0)
 
 
