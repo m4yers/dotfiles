@@ -10,8 +10,9 @@ Playbook frontmatter keys:
   when        required, routing condition
   route       playbook | skill (default playbook)
   target      skill name, required when route is skill
-  principles  [a, b] list of principle names (without the principle- prefix)
   overrides   core, lets an extension playbook replace a core one
+
+A playbook's principles are the `principle-<name>` skills its body cites.
 
 Commands:
   list [--json]     playbook table and principle index
@@ -37,6 +38,7 @@ CORE_NAMESPACE = "home"
 ROUTES = ("playbook", "skill")
 PLAYBOOK_RE = re.compile(r"(?:^|/)mjolnir/playbooks/[^/]+\.md$")
 PRINCIPLE_RE = re.compile(r"(?:^|/)principle-[^/]+/SKILL\.md$")
+PRINCIPLE_REF_RE = re.compile(r"\bprinciple-([a-z0-9]+(?:-[a-z0-9]+)*)")
 
 
 def read_frontmatter(path, errors=None):
@@ -129,9 +131,8 @@ def discover():
         if route == "skill" and not meta.get("target"):
             file_errors.append(f"{path}: key 'target' is required "
                                "when route is skill")
-        principles_list = meta.get("principles", [])
-        if isinstance(principles_list, str):
-            principles_list = [principles_list] if principles_list else []
+        with open(path, encoding="utf-8") as f:
+            principles_list = sorted(set(PRINCIPLE_REF_RE.findall(f.read())))
         name = meta.get("name", "")
         if name in playbooks and meta.get("overrides") != "core":
             file_errors.append(
