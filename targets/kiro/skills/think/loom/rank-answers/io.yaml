@@ -1,0 +1,31 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    rubric:
+      $ref: ../../schemas/rubric.yaml
+    answer_1:
+      $ref: ../../schemas/answer.yaml
+    answer_2:
+      $ref: ../../schemas/answer.yaml
+    answer_3:
+      $ref: ../../schemas/answer.yaml
+    compare_1v2:
+      $ref: ../../schemas/compare.yaml
+    compare_1v3:
+      $ref: ../../schemas/compare.yaml
+    compare_2v3:
+      $ref: ../../schemas/compare.yaml
+    __loom: {}
+  required:
+    - rubric
+    - answer_1
+    - answer_2
+    - answer_3
+    - compare_1v2
+    - compare_1v3
+    - compare_2v3
+    - __loom
+output:
+  $ref: ../../schemas/rank.yaml

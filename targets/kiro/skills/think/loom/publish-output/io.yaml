@@ -1,0 +1,34 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    rank:
+      $ref: ../../schemas/rank.yaml
+    rubric:
+      $ref: ../../schemas/rubric.yaml
+    model_answer_1:
+      type: string
+      description: Model that wrote answer-1 (graph literal).
+    model_answer_2:
+      type: string
+      description: Model that wrote answer-2 (graph literal).
+    model_answer_3:
+      type: string
+      description: Model that wrote answer-3 (graph literal).
+    __loom: {}
+  required:
+    - rank
+    - rubric
+    - model_answer_1
+    - model_answer_2
+    - model_answer_3
+    - __loom
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    report_path:
+      type: string
+      description: Absolute path to the rendered `<workdir>/report.md`.
+  required: [report_path]

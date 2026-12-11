@@ -1,27 +1,29 @@
 {# Answer agent prompt. One of three independent fan-outs.
    Inputs:
-     - vars.question  — the user's question
-     - vars.answer_id — answer-1 / answer-2 / answer-3
+     - input.question — the user's question
+     - input.__task.id — answer-1 / answer-2 / answer-3
    No upstream task is exposed here intentionally: the
-   sibling `rubric` task is OUT of this agent's reach so the
-   answer cannot be tailored to the rubric's weights.
+   sibling `rubric-build` task is OUT of this agent's reach so
+   the answer cannot be tailored to the rubric's weights.
 #}
-# Answer the question (independent run {{ vars.answer_id }})
+# Answer the question (independent run {{ input.__task.id }})
 
 ## Inputs
 
-- Question: `{{ vars.question }}`
+- Question: `{{ input.question }}`
 
 ## Task
 
-Produce a complete, well-reasoned answer. Do not consult
+Ultrathink about the question, explore alternatives and
+verify evidence, then produce a complete, well-reasoned
+answer. Do not consult
 the rubric — it lives in a sibling task this run cannot
 read. Answering against the rubric defeats the
 independence the workflow is built on.
 
 Required artifacts:
 
-- `headline` — one-sentence summary, ≤ 200 chars.
+- `headline` — one-sentence summary.
 - `body` — full markdown answer with the reasoning the
   reader needs to act on the result.
 - `key_claims` — at least one load-bearing claim, each
@@ -33,20 +35,17 @@ Required artifacts:
   a quote, a file path, a measurement, a derivation, a
   named source. "It is well known that…" is not evidence.
 - `assumptions` — unverified inputs you treated as true.
-
-An answer with no `key_claims`, or any `key_claims`
-entry whose `claim` or `evidence` is empty, is rejected
-at task completion.
+  No assumptions: `--set-json 'assumptions=[]'`.
 
 ## Output
 
 ```bash
-LOOM=~/.kiro/skills/home/loom/scripts/loom.sh
-WD={{ run.workdir }}
+LOOM={{ input.__loom.runtime }}
+WD={{ input.__loom.workdir }}
 
-$LOOM output init "$WD" --task {{ vars.answer_id }}
+$LOOM output init "$WD" --task {{ input.__task.id }}
 
-$LOOM output add "$WD" --task {{ vars.answer_id }} \
+$LOOM output add "$WD" --task {{ input.__task.id }} \
     --set 'headline=...' \
     --set 'body=...' \
     --set 'key_claims.0.claim=<a load-bearing claim>' \
@@ -54,4 +53,6 @@ $LOOM output add "$WD" --task {{ vars.answer_id }} \
     --set 'key_claims.1.claim=...' \
     --set 'key_claims.1.evidence=...' \
     --set 'assumptions.0=...'
+# or, with no assumptions:
+#   --set-json 'assumptions=[]'
 ```

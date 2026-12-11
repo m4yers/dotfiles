@@ -1,13 +1,13 @@
 # Think — final report
 
-## Question
+## Question (as restated by the rubric agent)
 
-{{ question }}
+{{ question_restated }}
 
 ## Final ranking
 
-| Rank | Answer | Score | Link | Headline |
-|------|--------|-------|------|----------|
+| Rank | Answer | Model | Score | Link | Headline |
+|------|--------|-------|-------|------|----------|
 {{ ranking_rows }}
 
 ## Per-dimension scores
@@ -30,9 +30,9 @@ treat the signals as inputs when deciding how much to trust it.
   back to averaged scores so it is still well-defined, but the
   reader should weigh the cycle when reading the verdict.
 - **Rejected judgments**: {{ rejected_judgments_count }} — compare
-  outputs excluded from aggregation due to missing evidence on
-  one or more dimensions. Defense in depth on top of the
-  compare schema's evidence enforcement.
+  outputs excluded from aggregation: missing evidence, a
+  dimension set that differs from the rubric, or a `winner`
+  that contradicts the scores.
 
 {{ rejected_judgments_section }}
 
@@ -54,6 +54,6 @@ used only for cycle detection — never for promotion gating.
 Drill into the source artifacts to audit any verdict:
 
 - Rubric: [`{{ rubric_path }}`]({{ rubric_path }})
-- Answers:
+- Answers (with the model that wrote each; judges did not see it):
 
 {{ answer_links }}

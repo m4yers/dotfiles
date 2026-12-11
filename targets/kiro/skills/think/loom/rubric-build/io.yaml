@@ -1,0 +1,17 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    question:
+      type: string
+      minLength: 1
+      description: The user's question.
+    context:
+      type: string
+      description: Session context summary; may be empty.
+    __loom: {}
+    __task: {}
+  required: [question, context, __loom, __task]
+output:
+  $ref: ../../schemas/rubric.yaml

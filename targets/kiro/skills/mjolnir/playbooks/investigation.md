@@ -17,12 +17,18 @@ only by reroute to bug-fix or feature.
 2. For why-questions, read the record (git log, blame, commit messages,
    linked docs) and mark inferences as inferred.
 3. Check each claim against the code or a run, not memory.
-4. Write Overview / How it works / Where things live / Gotchas with
+4. When the question picks between options or needs a judgment the code
+   cannot settle, load the `think` skill and run it with the question and,
+   as `context`, a summary of the findings from steps 1-3 with file:line
+   citations. It runs under its own rules. Skip with a reason otherwise.
+5. Write Overview / How it works / Where things live / Gotchas with
    file:line citations, or a recommendation with a tradeoffs table when the
-   question picks between options.
-5. If the premise is wrong, say so.
+   question picks between options. After step 4 ran, build on the top-ranked
+   answer and check its claims against the code.
+6. If the premise is wrong, say so.
 
 ## Reply
 
 The answer first, then citations. For are-we-sure questions, give a real
-judgment, not a hedge.
+judgment, not a hedge. After a `think` run, link its `report.md` and name the
+top-ranked model.

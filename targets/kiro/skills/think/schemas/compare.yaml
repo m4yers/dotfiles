@@ -40,10 +40,9 @@ properties:
     type: array
     minItems: 1
     description: |
-      One entry per rubric dimension. The rank tool task
-      requires every rubric dimension to appear here; missing
-      dimensions contribute no scores and surface as gaps in
-      the ranking breakdown.
+      Exactly one entry per rubric dimension. The rank tool
+      task rejects a compare whose dimension set differs from
+      the rubric or whose `winner` contradicts its scores.
     items:
       type: object
       required:

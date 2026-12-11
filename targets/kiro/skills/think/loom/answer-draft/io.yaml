@@ -1,0 +1,16 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    question:
+      type: string
+      minLength: 1
+      description: |
+        The user's question. No rubric field: answer agents
+        structurally cannot see the rubric.
+    __loom: {}
+    __task: {}
+  required: [question, __loom, __task]
+output:
+  $ref: ../../schemas/answer.yaml

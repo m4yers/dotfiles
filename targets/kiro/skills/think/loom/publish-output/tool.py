@@ -1,13 +1,13 @@
-"""Renders the final user-facing markdown report.
+"""Exit task: render the final user-facing markdown report.
 
-Reads the rank task's output, builds a vars dict, and invokes
-the `template` skill's `render.sh` against
-`<skill>/templates/report.md.j2`. Writes the rendered
-markdown to `<workdir>/report.md` and returns the path.
+Builds a vars dict from the rank-answers and rubric-build
+outputs and invokes the `template` skill's `render.sh` against
+`<skill>/templates/report.md.j2`. Writes the rendered markdown
+to `<workdir>/report.md` and returns the path.
 
-The report links back to the three answer reports and the
-rubric so the user can audit the ranking — the orchestrator
-shows this file as the workflow's terminal artifact.
+The report links back to the three answer outputs and the
+rubric so the user can audit the ranking, and names the model
+that wrote each answer (judges never see it).
 """
 from __future__ import annotations
 
@@ -18,27 +18,28 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-import yaml
-
-from loom.engine import store as _store
+from io_types import PublishOutputInput, PublishOutputOutput
 
 
-# Path layout: <skill>/scripts/think/think/report.py — parents[3]
+# Path layout: <skill>/loom/publish-output/tool.py — parents[2]
 # is the skill directory. Used to locate the report template.
-SKILL_ROOT = Path(__file__).resolve().parents[3]
+SKILL_ROOT = Path(__file__).resolve().parents[2]
 REPORT_TEMPLATE = SKILL_ROOT / "templates" / "report.md.j2"
 
 
-def render(workdir: Path) -> Path:
+def publish_output(inp: PublishOutputInput) -> PublishOutputOutput:
     """Render the report and return its path."""
-    rank_output = _load_rank_output(workdir)
-    rubric      = _load_rubric_output(workdir)
-
-    vars_dict = _build_vars(workdir, rank_output, rubric)
+    workdir = Path(inp.loom.workdir)
+    models = {
+        "answer-1": inp.model_answer_1,
+        "answer-2": inp.model_answer_2,
+        "answer-3": inp.model_answer_3,
+    }
+    vars_dict = _build_vars(workdir, inp.rank, inp.rubric, models)
 
     out_path = workdir / "report.md"
     _render_via_template_skill(vars_dict, out_path)
-    return out_path
+    return PublishOutputOutput(report_path=str(out_path))
 
 
 # ---------------------------------------------------------------------------
@@ -46,23 +47,13 @@ def render(workdir: Path) -> Path:
 # ---------------------------------------------------------------------------
 
 def _task_output_path(workdir: Path, task_id: str) -> Path:
-    """Resolve via loom's plan-aware numbered task layout."""
-    plan = _store.load_plan(workdir)
-    return _store.task_output_path(workdir, plan, task_id)
+    """Resolve a task's output.yaml via loom's own store layout."""
+    from loom.engine.store import (
+        output_read_path, read_plan_yaml, task_folder)
 
-
-def _load_rank_output(workdir: Path) -> dict[str, Any]:
-    p = _task_output_path(workdir, "rank")
-    if not p.exists():
-        raise FileNotFoundError(f"rank output missing: {p}")
-    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-
-
-def _load_rubric_output(workdir: Path) -> dict[str, Any]:
-    p = _task_output_path(workdir, "rubric")
-    if not p.exists():
-        raise FileNotFoundError(f"rubric output missing: {p}")
-    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    plan = read_plan_yaml(workdir)
+    return output_read_path(
+        task_folder(workdir, plan, task_id), is_loop_body=False)
 
 
 # ---------------------------------------------------------------------------
@@ -73,25 +64,25 @@ def _build_vars(
     workdir: Path,
     rank: dict[str, Any],
     rubric: dict[str, Any],
+    models: dict[str, str],
 ) -> dict[str, Any]:
     """Pre-format the values the template embeds.
 
     The template skill's renderer is strict-undefined so we
-    supply every key the template references, with safe
-    defaults for optional ones.
+    supply every key the template references. Schema-required
+    keys are indexed directly so an upstream rename fails
+    loudly instead of rendering an empty report.
     """
-    rejected = rank.get("rejected_judgments", []) or []
+    rejected = rank["rejected_judgments"]
     return {
-        "question":         str(rubric.get("question_restated", "")),
-        "ranking_rows":     _ranking_rows(rank.get("ranking", [])),
-        "dimension_rows":   _dimension_rows(
-            rank.get("dimension_scores", [])),
-        "summary":          str(rank.get("summary", "")),
-        "rubric_path":      str(_task_output_path(workdir, "rubric")),
-        "answer_links":     _answer_links(rank.get("ranking", [])),
-        "confidence_gap":   _fmt_number(rank.get("confidence_gap", 0)),
-        "intransitivity_cycles":
-            int(rank.get("intransitivity_cycles", 0) or 0),
+        "question_restated": str(rubric["question_restated"]),
+        "ranking_rows":     _ranking_rows(rank["ranking"], models),
+        "dimension_rows":   _dimension_rows(rank["dimension_scores"]),
+        "summary":          str(rank["summary"]),
+        "rubric_path":      str(_task_output_path(workdir, "rubric-build")),
+        "answer_links":     _answer_links(rank["ranking"], models),
+        "confidence_gap":   _fmt_number(rank["confidence_gap"]),
+        "intransitivity_cycles": int(rank["intransitivity_cycles"]),
         "rejected_judgments_count": len(rejected),
         "rejected_judgments_section":
             _rejected_section(rejected),
@@ -106,12 +97,14 @@ def _fmt_number(val: Any) -> str:
         return str(val)
 
 
-def _ranking_rows(ranking: list[dict]) -> str:
+def _ranking_rows(ranking: list[dict], models: dict[str, str]) -> str:
     """Pre-rendered markdown table body rows for the ranking."""
     rows = []
     for i, entry in enumerate(ranking, start=1):
+        aid = entry.get('answer_id', '')
         rows.append(
-            f"| {i} | {entry.get('answer_id', '')} | "
+            f"| {i} | {aid} | "
+            f"{models.get(aid, '')} | "
             f"{entry.get('score', 0)} | "
             f"[full report]({entry.get('link', '')}) | "
             f"{entry.get('headline', '')} |"
@@ -155,10 +148,11 @@ def _rejected_section(rejected: list[dict]) -> str:
     return "\n".join(lines)
 
 
-def _answer_links(ranking: list[dict]) -> str:
+def _answer_links(ranking: list[dict], models: dict[str, str]) -> str:
     """Bullet list linking to each answer's full report."""
     return "\n".join(
-        f"- {entry.get('answer_id', '')}: "
+        f"- {entry.get('answer_id', '')} "
+        f"({models.get(entry.get('answer_id', ''), '')}): "
         f"[{entry.get('headline', '')}]({entry.get('link', '')})"
         for entry in ranking
     )
@@ -199,6 +193,8 @@ def _render_via_template_skill(
                     str(render_sh),
                     "--template", str(REPORT_TEMPLATE),
                     "--include-dir", str(REPORT_TEMPLATE.parent),
+                    "--include-dir",
+                    str(skills_root / "home" / "secure-llm" / "templates"),
                     "--json-vars", vars_path,
                 ],
                 stdout=out_fh,

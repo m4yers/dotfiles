@@ -1,4 +1,4 @@
-# Output of the `rubric` agent task. The 1-10 weighted
+# Output of the `rubric-build` agent task. The 1-10 weighted
 # rubric tailored to THIS question, derived from the
 # session-context summary the orchestrator passed in.
 type: object

@@ -1,0 +1,115 @@
+tasks:
+- id: ingest-input
+  kind: tool
+  version: 1
+- id: rubric-build
+  kind: agent
+  version: 1
+  depends_on_all:
+  - ingest-input
+  input:
+    question: ${task:ingest-input:question}
+    context: ${task:ingest-input:context}
+- id: answer-1
+  ref: answer-draft
+  kind: agent
+  version: 1
+  model: claude-opus-5.5
+  depends_on_all:
+  - ingest-input
+  input:
+    question: ${task:ingest-input:question}
+- id: answer-2
+  ref: answer-draft
+  kind: agent
+  version: 1
+  model: gpt-5.6-sol
+  depends_on_all:
+  - ingest-input
+  input:
+    question: ${task:ingest-input:question}
+- id: answer-3
+  ref: answer-draft
+  kind: agent
+  version: 1
+  model: grok-4.7
+  depends_on_all:
+  - ingest-input
+  input:
+    question: ${task:ingest-input:question}
+- id: compare-1v2
+  ref: compare-pair
+  kind: agent
+  version: 1
+  model: grok-4.7
+  depends_on_all:
+  - rubric-build
+  - answer-1
+  - answer-2
+  input:
+    a: answer-1
+    b: answer-2
+    rubric: ${task:rubric-build}
+    answer_a: ${task:answer-1}
+    answer_b: ${task:answer-2}
+- id: compare-1v3
+  ref: compare-pair
+  kind: agent
+  version: 1
+  model: gpt-5.6-sol
+  depends_on_all:
+  - rubric-build
+  - answer-1
+  - answer-3
+  input:
+    a: answer-1
+    b: answer-3
+    rubric: ${task:rubric-build}
+    answer_a: ${task:answer-1}
+    answer_b: ${task:answer-3}
+- id: compare-2v3
+  ref: compare-pair
+  kind: agent
+  version: 1
+  model: claude-opus-5.5
+  depends_on_all:
+  - rubric-build
+  - answer-2
+  - answer-3
+  input:
+    a: answer-2
+    b: answer-3
+    rubric: ${task:rubric-build}
+    answer_a: ${task:answer-2}
+    answer_b: ${task:answer-3}
+- id: rank-answers
+  kind: tool
+  version: 1
+  depends_on_all:
+  - rubric-build
+  - answer-1
+  - answer-2
+  - answer-3
+  - compare-1v2
+  - compare-1v3
+  - compare-2v3
+  input:
+    rubric: ${task:rubric-build}
+    answer_1: ${task:answer-1}
+    answer_2: ${task:answer-2}
+    answer_3: ${task:answer-3}
+    compare_1v2: ${task:compare-1v2}
+    compare_1v3: ${task:compare-1v3}
+    compare_2v3: ${task:compare-2v3}
+- id: publish-output
+  kind: tool
+  version: 1
+  depends_on_all:
+  - rubric-build
+  - rank-answers
+  input:
+    rank: ${task:rank-answers}
+    rubric: ${task:rubric-build}
+    model_answer_1: claude-opus-5.5
+    model_answer_2: gpt-5.6-sol
+    model_answer_3: grok-4.7

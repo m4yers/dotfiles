@@ -1,6 +1,6 @@
-# Output of the `rank` tool task. Aggregates the three
+# Output of the `rank-answers` tool task. Aggregates the three
 # pair-wise compares into a weighted ranking — see
-# scripts/think/think/rank.py for the formula.
+# loom/rank-answers/tool.py for the formula.
 #
 # Scoring (feature-make adopted, no human gates):
 #   averaged[c][d] = mean(a_score/b_score for c across pairs c is in)

@@ -1,0 +1,22 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    a:
+      type: string
+      description: Id of the first answer in the pair (e.g. answer-1).
+    b:
+      type: string
+      description: Id of the second answer in the pair (e.g. answer-2).
+    rubric:
+      $ref: ../../schemas/rubric.yaml
+    answer_a:
+      $ref: ../../schemas/answer.yaml
+    answer_b:
+      $ref: ../../schemas/answer.yaml
+    __loom: {}
+    __task: {}
+  required: [a, b, rubric, answer_a, answer_b, __loom, __task]
+output:
+  $ref: ../../schemas/compare.yaml

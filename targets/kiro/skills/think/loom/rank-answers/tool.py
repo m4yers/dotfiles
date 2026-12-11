@@ -1,13 +1,12 @@
 """Rank tool task — deterministic weighted aggregation.
 
-Inputs (read from the loom workdir):
+Inputs (materialised by the graph's `input:` mapping):
 
-- `rubric` output     — for the dimension list and weights.
-- `answer-{1,2,3}`    — for headlines and link paths.
-- `compare-1v2/3/2v3` — for the pair-wise dimension verdicts.
+- `rubric`                — for the dimension list and weights.
+- `answer_{1,2,3}`        — for headlines.
+- `compare_{1v2,1v3,2v3}` — for the pair-wise dimension verdicts.
 
-Output (written via the loom output writer to the rank
-task's output.yaml):
+Output (the rank-answers task's output.yaml):
 
 - `ranking`              — sorted by score desc; each entry
                            carries the answer id, score, link,
@@ -21,7 +20,9 @@ task's output.yaml):
 - `intransitivity_cycles`— count of directed 3-cycles in
                            the pair-win graph. Informational.
 - `rejected_judgments`   — compare outputs excluded due to
-                           missing evidence. Defense in depth.
+                           missing evidence, a dimension set
+                           that differs from the rubric, or a
+                           `winner` that contradicts the scores.
 - `summary`              — short markdown summary embedded by
                            the report template.
 
@@ -45,25 +46,20 @@ used to block promotion.
 """
 from __future__ import annotations
 
-import os
-import subprocess
+import itertools
 from pathlib import Path
-from typing import Any
 
-import yaml
-
-from loom.engine import store as _store
-from loom.engine.models import LoomPlan
+from io_types import RankAnswersInput, RankAnswersOutput
 
 
-# All three answer ids. Hard-coded to match plan.py — the
-# DAG fans out to exactly three answers, no more, no less.
+# All three answer ids. Hard-coded to match loom/graph.yaml —
+# the DAG fans out to exactly three answers, no more, no less.
 # Defined here as a single source of truth for ranking
 # enumeration and link construction.
 _ANSWER_IDS = ["answer-1", "answer-2", "answer-3"]
 
 # All three compare task ids and the pair they judge. Order
-# follows plan._COMPARE_PAIRS.
+# follows the compare-* entries in loom/graph.yaml.
 _COMPARE_PAIRS = [
     ("compare-1v2", "answer-1", "answer-2"),
     ("compare-1v3", "answer-1", "answer-3"),
@@ -76,13 +72,20 @@ _COMPARE_PAIRS = [
 _MAX_SCORE = 5.0
 
 
-def aggregate(workdir: Path) -> None:
-    """Read inputs, compute ranking, write output via loom."""
-    rubric  = _load_task_output(workdir, "rubric")
-    answers = {aid: _load_task_output(workdir, aid)
-               for aid in _ANSWER_IDS}
-    compares_raw = {cid: _load_task_output(workdir, cid)
-                    for cid, _, _ in _COMPARE_PAIRS}
+def rank_answers(inp: RankAnswersInput) -> RankAnswersOutput:
+    """Compute the ranking from the mapped rubric/answers/compares."""
+    workdir = Path(inp.loom.workdir)
+    rubric  = inp.rubric
+    answers = {
+        "answer-1": inp.answer_1,
+        "answer-2": inp.answer_2,
+        "answer-3": inp.answer_3,
+    }
+    compares_raw = {
+        "compare-1v2": inp.compare_1v2,
+        "compare-1v3": inp.compare_1v3,
+        "compare-2v3": inp.compare_2v3,
+    }
 
     dimensions = rubric.get("dimensions", [])
     if not dimensions:
@@ -100,7 +103,7 @@ def aggregate(workdir: Path) -> None:
     compares: dict[str, dict] = {}
     for cid, _a, _b in _COMPARE_PAIRS:
         data = compares_raw[cid]
-        if _validate_and_record(cid, data, rejected):
+        if _validate_and_record(cid, data, dim_names, rejected):
             compares[cid] = data
 
     # Per-answer per-dimension score lists, then averaged.
@@ -151,14 +154,13 @@ def aggregate(workdir: Path) -> None:
         rejected,
     )
 
-    _write_output(
-        workdir,
-        ranking_entries,
-        dim_breakdown,
-        confidence_gap,
-        intransitivity_cycles,
-        rejected,
-        summary,
+    return RankAnswersOutput(
+        ranking=ranking_entries,
+        dimension_scores=dim_breakdown,
+        confidence_gap=round(confidence_gap, 4),
+        intransitivity_cycles=intransitivity_cycles,
+        rejected_judgments=rejected,
+        summary=summary,
     )
 
 
@@ -169,32 +171,65 @@ def aggregate(workdir: Path) -> None:
 def _validate_and_record(
     compare_id: str,
     data: dict,
+    dim_names: list[str],
     rejected: list[dict],
 ) -> bool:
-    """Apply evidence-anchor enforcement.
+    """Reject compares the aggregation cannot trust.
 
     Returns True if the compare is accepted; False (and
-    appends to ``rejected``) if any dimension is missing
-    non-empty `evidence_a` or `evidence_b`. Mirrors
-    feature-make's scoring._validate_and_record.
+    appends one ``rejected`` entry naming every problem) if:
 
-    The compare schema also enforces minLength: 1 on
-    evidence fields, so in practice loom's output validation
-    catches violations upstream and this check is defense in
-    depth. When triggered, the offending compare is excluded
-    from aggregation and surfaced in `rejected_judgments`.
+    - any dimension lacks non-empty `evidence_a` or
+      `evidence_b` (defense in depth on the schema's
+      minLength: 1);
+    - the verdict dimension set differs from the rubric's
+      dimension names (missing, unknown, or duplicated);
+    - any dimension's `winner` contradicts its
+      `a_score` / `b_score` comparison.
     """
-    bad_dims: list[str] = []
-    for d in data.get("dimension_verdicts", []):
-        if not d.get("evidence_a") or not d.get("evidence_b"):
-            bad_dims.append(d.get("dimension", "<unknown>"))
-    if bad_dims:
+    verdicts = data["dimension_verdicts"]
+    problems: list[str] = []
+
+    no_evidence = [d["dimension"] for d in verdicts
+                   if not d["evidence_a"] or not d["evidence_b"]]
+    if no_evidence:
+        problems.append(
+            f"missing evidence on dims: {', '.join(no_evidence)}")
+
+    seen = [d["dimension"] for d in verdicts]
+    missing = [n for n in dim_names if n not in seen]
+    unknown = sorted({n for n in seen if n not in dim_names})
+    dupes = sorted({n for n in seen if seen.count(n) > 1})
+    if missing:
+        problems.append(f"missing dims: {', '.join(missing)}")
+    if unknown:
+        problems.append(f"unknown dims: {', '.join(unknown)}")
+    if dupes:
+        problems.append(f"duplicate dims: {', '.join(dupes)}")
+
+    contradicted = [d["dimension"] for d in verdicts
+                    if d["winner"] != _score_winner(d)]
+    if contradicted:
+        problems.append(
+            f"winner contradicts scores on dims: {', '.join(contradicted)}")
+
+    if problems:
         rejected.append({
             "compare_id": compare_id,
-            "reason":     f"missing evidence on dims: {', '.join(bad_dims)}",
+            "reason":     "; ".join(problems),
         })
         return False
     return True
+
+
+def _score_winner(verdict: dict) -> str:
+    """`a`, `b`, or `tie` implied by the verdict's scores."""
+    a, b = verdict["a_score"], verdict["b_score"]
+    if a > b:
+        return "a"
+    if b > a:
+        return "b"
+    return "tie"
 
 
 # ---------------------------------------------------------------------------
@@ -299,24 +334,20 @@ def _detect_intransitivity(
 ) -> int:
     """Count directed 3-cycles in the pair-win graph.
 
-    For N=3 answers the maximum is two (a->b->c->a and its
-    reverse traversal of the same cycle). >0 means the
-    compares disagree about who is best. Informational only
-    — the ranking is still emitted; the report just
-    surfaces the count.
+    Each set of three answers is counted at most once, so for
+    N=3 answers the maximum is one. >0 means the compares
+    disagree about who is best. Informational only — the
+    ranking is still emitted; the report just surfaces the
+    count.
     """
     edges: set[tuple[str, str]] = {(w, l) for _cid, w, l in pair_winners}
     nodes = sorted({n for e in edges for n in e})
     cycles = 0
-    for i, a in enumerate(nodes):
-        for b in nodes[i + 1:]:
-            for c in nodes:
-                if c in (a, b):
-                    continue
-                if (a, b) in edges and (b, c) in edges and (c, a) in edges:
-                    cycles += 1
-                if (a, c) in edges and (c, b) in edges and (b, a) in edges:
-                    cycles += 1
+    for a, b, c in itertools.combinations(nodes, 3):
+        forward = (a, b) in edges and (b, c) in edges and (c, a) in edges
+        backward = (a, c) in edges and (c, b) in edges and (b, a) in edges
+        if forward or backward:
+            cycles += 1
     return cycles
 
 
@@ -431,7 +462,7 @@ def _build_summary(
     if rejected:
         signals.append(
             f"rejected_judgments = {len(rejected)} "
-            f"(missing evidence)"
+            f"(see rejected compares)"
         )
     if signals:
         lines.append("Informational signals: " + "; ".join(signals) + ".")
@@ -439,106 +470,14 @@ def _build_summary(
 
 
 # ---------------------------------------------------------------------------
-# Loom plumbing
+# Loom task layout
 # ---------------------------------------------------------------------------
 
-def _load_plan(workdir: Path) -> LoomPlan:
-    """Load plan.yaml from the loom workdir."""
-    return _store.load_plan(workdir)
-
-
 def _task_output_path(workdir: Path, task_id: str) -> Path:
-    """Resolve a task's output.yaml via loom's numbered layout."""
-    plan = _load_plan(workdir)
-    return _store.task_output_path(workdir, plan, task_id)
+    """Resolve a task's output.yaml via loom's own store layout."""
+    from loom.engine.store import (
+        output_read_path, read_plan_yaml, task_folder)
 
-
-def _load_task_output(workdir: Path, task_id: str) -> dict[str, Any]:
-    p = _task_output_path(workdir, task_id)
-    if not p.exists():
-        raise FileNotFoundError(
-            f"task output missing: {p} (task_id={task_id})")
-    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-
-
-def _write_output(
-    workdir: Path,
-    ranking: list[dict],
-    dim_breakdown: list[dict],
-    confidence_gap: float,
-    intransitivity_cycles: int,
-    rejected: list[dict],
-    summary: str,
-) -> None:
-    """Persist via the loom output writer.
-
-    Going through the writer keeps schema validation eager
-    and the on-disk YAML normalised, matching how every
-    other tool task in the project produces its output.
-    """
-    loom_sh = os.environ.get("LOOM_SH")
-    if not loom_sh:
-        skills_root = Path(
-            os.environ.get(
-                "SKILLS", os.path.expanduser("~/.kiro/skills")))
-        loom_sh = str(
-            skills_root / "home" / "loom" / "scripts" / "loom.sh")
-
-    def run(args: list[str]) -> None:
-        subprocess.run(args, check=True)
-
-    run([loom_sh, "output", "init", str(workdir), "--task", "rank"])
-
-    sets: list[str] = []
-
-    # ranking[]
-    for i, entry in enumerate(ranking):
-        sets += [
-            "--set", f"ranking.{i}.answer_id={entry['answer_id']}",
-            "--set", f"ranking.{i}.score={entry['score']}",
-            "--set", f"ranking.{i}.link={entry['link']}",
-            "--set", f"ranking.{i}.headline={entry['headline']}",
-        ]
-
-    # dimension_scores[]
-    for di, db in enumerate(dim_breakdown):
-        sets += [
-            "--set", f"dimension_scores.{di}.dimension={db['dimension']}",
-            "--set", f"dimension_scores.{di}.weight={db['weight']}",
-        ]
-        for aid, val in db["per_answer_averaged"].items():
-            v = "null" if val is None else str(val)
-            sets += [
-                "--set",
-                f"dimension_scores.{di}.per_answer_averaged.{aid}={v}",
-            ]
-        for aid, val in db["per_answer_weighted"].items():
-            sets += [
-                "--set",
-                f"dimension_scores.{di}.per_answer_weighted.{aid}={val}",
-            ]
-        for wi, w in enumerate(db["winners_per_pair"]):
-            sets += [
-                "--set",
-                f"dimension_scores.{di}.winners_per_pair.{wi}.pair={w['pair']}",
-                "--set",
-                f"dimension_scores.{di}.winners_per_pair.{wi}.winner={w['winner']}",
-            ]
-
-    # informational signals
-    sets += [
-        "--set", f"confidence_gap={round(confidence_gap, 4)}",
-        "--set", f"intransitivity_cycles={intransitivity_cycles}",
-    ]
-
-    # rejected_judgments[]
-    for ri, rj in enumerate(rejected):
-        sets += [
-            "--set", f"rejected_judgments.{ri}.compare_id={rj['compare_id']}",
-            "--set", f"rejected_judgments.{ri}.reason={rj['reason']}",
-        ]
-
-    sets += ["--set", f"summary={summary}"]
-
-    run([loom_sh, "output", "add", str(workdir),
-         "--task", "rank", *sets])
+    plan = read_plan_yaml(workdir)
+    return output_read_path(
+        task_folder(workdir, plan, task_id), is_loop_body=False)

@@ -1,144 +1,151 @@
 ---
 name: think
 type: workflow
-description: Best-of-N thinking workflow for hard questions. Decomposes the question into a session-aware weighted 1-10 rubric, fans out to 3 sub-agents to answer independently, runs 3 pair-wise comparisons that score each side 1-5 per dimension with cited evidence, and aggregates results into a weighted ranking with informational confidence signals (confidence_gap, intransitivity_cycles, rejected_judgments) and links to the full reports. Use when the user says "think", "think hard", "deep think", "best of N", or otherwise asks for a deeply considered answer to a complex question. Do NOT use for routine lookups, single-file edits, or quick factual questions.
+description: Answers hard questions by ranking independent answers from three vendor models. Use when the user says "think", "think hard", "deep think", "best of N".
 ---
 
 # Think
 
-Drive a best-of-N reasoning workflow for a complex question. Builds a
-session-aware 1-10 rubric, fans out to three independent answer agents, scores
-the answers pair-wise (1-5 per dimension with cited evidence) against the
-rubric, and emits a weighted ranking with informational confidence signals and
-links back to the full reports. Use when the user wants depth and is willing to
-trade latency and tokens for it.
-
-## Dependencies
-
-- `loom` — DAG execution library
-- `tiling` — pane layout and activity tracking
-- `template` — renders the user-facing report from rank output
+Answers a hard question with a ranked comparison of independent answers from
+three vendor models when depth outweighs latency.
 
 ## Parameters
 
 - **question** (required): the complex question to answer.
-  Passed as a single quoted argument to `ingest --question`.
-- **context** (optional): a short summary of the active
-  session (recent files, prior turns, error logs, tickets)
-  used to bias rubric weights toward what matters for THIS
-  question. The orchestrator should construct this from the
-  current session state, not ask the user for it.
+- **context** (optional): a short summary of the active session (recent
+  files, prior turns, error logs, tickets) used to bias rubric weights toward
+  what matters for this question. Build it from the current session state;
+  do not ask the user for it. Empty string when there is none.
+
+## Aliases
+
+Set these once, before Step 1:
+
+```bash
+TH_SKILLS=~/.kiro/skills
+TH_ROOT=$TH_SKILLS/home/think
+TH_LOOM=$TH_SKILLS/home/loomv2/scripts/loom.sh
+TH_TILING=$TH_SKILLS/home/tiling/scripts/run-ttm.sh
+TH_LABEL="<2-3 word summary of the question, e.g. MV refresh stall>"
+```
+
+## Rules
+
+1. Every agent task MUST run as an isolated sub-agent, even when it is the
+   only entry in a `ready` batch, because inlining would let one context see
+   another task's work and break the independence the graph enforces.
+2. Pass every ready entry's `model` through as the subagent stage `model`.
+3. If dispatch to a pinned model fails (e.g. `grok-4.7` is unavailable), run
+   `$TH_LOOM runtime fail "$TH_WD" <task-address> --message <reason>` and
+   stop with BLOCKED. Never substitute another model, because the run's
+   three-vendor guarantee is the point.
+4. Never batch `runtime complete` with a dispatch. Complete a task only
+   after its sub-agent has returned, in a later tool turn.
 
 ## Workflow
 
 ### Step 1: Ingest
 
-1. Bind aliases and parameters, set tiling activity and build
-   layout. `TH_LABEL` MUST be a 2-3 word summary of the question
-   (e.g. "MV refresh stall", "fasma fetcher choice") so the
-   tiling activity stays short and scannable:
+1. Set tiling activity:
    ```bash
-   SKILLS=~/.kiro/skills
-   THINK=$SKILLS/home/think/scripts/think.sh
-   TILING=$SKILLS/home/tiling/scripts/run-ttm.sh
-   TH_QUESTION="<the question parameter>"
-   TH_CONTEXT="<the context parameter, or empty>"
-   TH_LABEL="<2-3 word summary of the question>"
-   $TILING activity set "think($TH_LABEL): Ingest"
-   eval "$($TILING layout build)"
+   $TH_TILING activity set "think($TH_LABEL): Ingest"
    ```
-2. Ingest. Add `--context "$TH_CONTEXT"` only when the
-   orchestrator has session context to pass:
+2. Set caller state and the tiling layout:
    ```bash
-   TH_WD=$($THINK ingest --question "$TH_QUESTION")
+   TH_QUESTION=$(cat <<'EOF'
+   <the question parameter>
+   EOF
+   )
+   TH_CONTEXT=$(cat <<'EOF'
+   <the context parameter, or empty>
+   EOF
+   )
+   eval "$($TH_TILING layout build)"
    ```
-3. If the command exits non-zero or `TH_WD` is empty, stop with
-   NEEDS_CONTEXT.
+3. Init the run (auto workdir under `/tmp/think/`):
+   ```bash
+   TH_WD=$($TH_LOOM runtime init \
+       --loom-root "$TH_ROOT/loom" \
+       --set "question=$TH_QUESTION" \
+       --set "context=$TH_CONTEXT")
+   ```
+4. If `runtime init` fails: NEEDS_CONTEXT. On success: proceed to Step 2.
 
 ### Step 2: Drive the loop
 
 1. Set tiling activity:
    ```bash
-   $TILING activity set "think($TH_LABEL): Drive the loop"
+   $TH_TILING activity set "think($TH_LABEL): Drive the loop"
    ```
-2. Loop until done:
-   - Run `$THINK next "$TH_WD"`. Parse the YAML response.
-   - If `done: true` → break.
-   - If `stuck: true` → BLOCKED.
-   - Otherwise, for each `ready[].id` dispatch the sub-agent
-     (see helper) and then call `$THINK complete "$TH_WD" <id>`.
-   - Dispatch independent ids in one batch in parallel.
-3. Render the user-facing report and surface it inline:
+2. Run next and parse the YAML response (shape: loomv2
+   `schemas/next.yaml`):
    ```bash
-   $THINK report "$TH_WD"
-   $TILING activity set "think($TH_LABEL): Done"
+   $TH_LOOM runtime next "$TH_WD"
    ```
-   The `report` command writes `$TH_WD/report.md` and prints
-   the path. Read the file and present its contents in the
-   chat session — do not open an external editor.
+3. Branch on the result: exit non-zero → BLOCKED (stderr carries
+   `{failed_task, error_path}`); `done: true` → proceed to Step 3.
+   Otherwise every `ready[]` entry is `kind: agent`; tool tasks already
+   ran inside `runtime next`.
+4. Dispatch every `ready[]` entry in parallel per the agent-dispatch
+   helper, using the `subagent` `stages` array with no `depends_on`.
+5. Complete each entry after its sub-agent returns, one call per entry,
+   then repeat from sub-step 2:
+   ```bash
+   $TH_LOOM runtime complete "$TH_WD" "<task-address>"
+   ```
+
+### Step 3: Show the report
+
+1. Set tiling activity:
+   ```bash
+   $TH_TILING activity set "think($TH_LABEL): Show the report"
+   ```
+2. `fs_read` `$TH_WD/report.md` (the fixed path publish-output writes)
+   and present its contents inline in the chat together with that path.
+   Do not open an external editor.
 
 ## Helper: Dispatch agent task
 
-`$THINK next` yields ready agent tasks with their `prompt_path` already
-rendered. For each id, dispatch via the `subagent` MCP tool with `role: trusted`
+`$TH_LOOM runtime next` yields ready agent tasks with their `prompt_path`
+already rendered from the task's materialised `input.yaml`. Dispatch every
+entry, including a lone one, via the `subagent` MCP tool with `role: trusted`
 (grants file-read/write access).
 
 The sub-agent's `prompt_template` should instruct it to `fs_read` the
-`prompt_path` and follow it. The agent writes its output to the `output_path`
-(also in the `next` response). After the dispatch returns, call `$THINK complete
-"$TH_WD" "<id>"`.
+`prompt_path` and follow it. Every think agent entry except `rubric-build`
+carries a `model` field; pass it through unchanged as the subagent stage's
+`model`. Leave `model` unset for `rubric-build` (orchestrator default). The
+agent MUST write its output only via `$TH_LOOM output init` and
+`$TH_LOOM output add`, as the rendered prompt instructs; it never hand-writes
+`output.yaml`.
 
-Dispatch independent ids in parallel via the `subagent` `stages` array with no
-`depends_on`.
+Complete the task in a separate tool turn after the sub-agent returns.
+`runtime complete` validates the output against the task's `io.yaml`; treat
+its exit code as the check. A non-zero exit (from missing, empty, or invalid
+output) marks the task failed; stop with BLOCKED naming the task and its
+`schema-error.yaml`. Do not re-dispatch.
 
-## Rules
-
-1. The orchestrator MUST dispatch agent tasks via `subagent`,
-   because each answer agent must run in an isolated context
-   so that inlining cannot defeat the independence the DAG
-   was built to enforce.
-2. The three `answer-*` agents MUST NOT see the rubric or each
-   other's drafts, because the DAG enforces independence by
-   keeping `answer-1/2/3` as siblings of `rubric` with no
-   dependency edge. Adding a convenience edge would let answer
-   agents tailor their responses to the rubric weights.
-3. `rank` is a deterministic tool task. Do not replace it with
-   an agent — the determinism is what makes the pair-wise
-   judging trustworthy.
-4. A failed task aborts the entire run. Loom's `next()`
-   raises `RunAborted`; the orchestrator emits a run-level
-   error. If `rubric` or any answer fails, stop and report
-   BLOCKED rather than re-running in a loop.
-
-## Schemas
-
-Each task in the DAG has a versioned output schema:
-
-- [`rubric`](schemas/rubric.yaml) — weighted 1-10 dimensions
-  with rationale and what-better/what-worse anchors
-- [`answer-{1,2,3}`](schemas/answer.yaml) — headline, body,
-  key_claims with evidence, assumptions
-- [`compare-*`](schemas/compare.yaml) — per-dimension a_score
-  and b_score (1-5) with required evidence_a / evidence_b and a winner
-  field used only for cycle detection
-- [`rank`](schemas/rank.yaml) — weighted aggregation plus the
-  informational confidence_gap, intransitivity_cycles, and
-  rejected_judgments signals
+A completion notice can be lost, so poll each pending entry every 5 minutes.
+After 3 polls (15 minutes) with no sub-agent result, run
+`$TH_LOOM runtime fail "$TH_WD" "<task-address>" --message <reason>` and stop
+with BLOCKED, naming the task and the polls made.
 
 ## Completion
 
-| Status               | Criteria                                                                  |
-|----------------------|---------------------------------------------------------------------------|
-| `DONE`               | `rank` succeeded, `report` rendered, path shown to the user               |
-| `DONE_WITH_CONCERNS` | `rank` succeeded; intransitivity_cycles>0 or rejected_judgments non-empty |
-| `BLOCKED`            | `next`/`complete` errored, or `rubric`/`compare-*`/`rank` failed          |
-| `NEEDS_CONTEXT`      | `--question` was not provided or was empty                                |
+| Status               | Criteria                                                       |
+|----------------------|----------------------------------------------------------------|
+| `DONE`               | Report shown; ranking lists answer-1..3; no rejected compare   |
+| `DONE_WITH_CONCERNS` | Report shown, but `rejected_judgments` is non-empty            |
+| `BLOCKED`            | `runtime next` or `complete` failed, or pinned dispatch failed |
+| `NEEDS_CONTEXT`      | `question` missing or blank (`init` or `ingest-input` failed)  |
 
-The informational signals (`confidence_gap`, `intransitivity_cycles`,
-`rejected_judgments`) are surfaced in the report and never block
-promotion. There are no human gates: the ranking is always emitted.
+Intent of each status:
 
-Loom workdirs live under `/tmp/think/<slug>/`. Re-running `ingest` for the same
-question wipes the workdir; previous runs are not auto-resumed. The `report.md`
-inside the workdir is the user-facing artifact — it links back to the three
-answer reports and the rubric so the user can audit the ranking.
+- `DONE`: the user gets a decisive ranking of three independent vendor
+  answers, built from every compare. Intransitivity cycles are reported in
+  the report, not as a concern.
+- `DONE_WITH_CONCERNS`: a ranking exists, but some compares were dropped,
+  so it rests on fewer judgments. If every compare was rejected, no
+  compare fed the ranking; report BLOCKED instead.
+- `BLOCKED`: the run cannot produce a trustworthy ranking without help.
+- `NEEDS_CONTEXT`: the user must supply the question.

@@ -1,0 +1,30 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    question:
+      type: string
+      minLength: 1
+      description: |
+        The complex question to answer. Seeded via
+        `runtime init --set question=...`.
+    context:
+      type: string
+      description: |
+        Orchestrator-built summary of the active session (recent
+        files, prior turns, error logs, tickets) used to bias
+        rubric weights. Empty string when there is none.
+  required: [question, context]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    question:
+      type: string
+      minLength: 1
+      description: The question, whitespace-stripped.
+    context:
+      type: string
+      description: The session context, whitespace-stripped; may be empty.
+  required: [question, context]
