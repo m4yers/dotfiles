@@ -1,22 +1,23 @@
 #!/usr/bin/env python3
-"""Per-session mjolnir plan checklist and decision log.
+"""Per-session mjolnir plan and decision log.
 
 State lives in ~/.kiro-mjolnir/<session>/, where session is
 $KIRO_SESSION_ID, else a timestamp chosen on init (later commands
 without $KIRO_SESSION_ID use the newest session dir holding a plan.md
 and print its path to stderr).
 
-plan.md     markdown checklist, one `- [s] N. <step>` line per step,
-            s = ' ' open, 'x' checked, '-' skipped, '~' superseded;
-            an indented `- evidence|skipped|superseded: ...` note
-            follows a closed step.
+plan.md        todo list (todo skill) titled with the goal, one item per
+               playbook step; step edits go through todo.py directly
 decisions.tsv  columns: time, step, choice, why, reversible
 
-Commands: init, show, check, skip, add, reroute, decide, decisions,
-status, brief. `check`/`skip` reject a blank --evidence/--reason.
-`status` exits 0 when every step is closed with a non-empty note, else 1
-and lists the rest. `brief` prints a sub-agent prompt scaffold whose
-first line points at references/worker.md.
+Commands:
+  path      print the plan path
+  init      create plan.md from a playbook; a finished plan is replaced
+  reroute   strike open steps, append another playbook's steps, log it
+  decide    log a decision against the current step
+  decisions print the decision log
+  brief     print a sub-agent prompt scaffold whose first line points at
+            references/worker.md
 """
 
 import argparse
@@ -26,16 +27,15 @@ import subprocess
 import sys
 import time
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from realms import read_frontmatter  # noqa: E402
-
+SCRIPTS = os.path.dirname(os.path.abspath(__file__))
 STATE_ROOT = os.path.expanduser("~/.kiro-mjolnir")
-REALMS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "realms.py")
-WORKER = os.path.join(os.path.dirname(os.path.dirname(
-    os.path.abspath(__file__))), "references", "worker.md")
-STEP_RE = re.compile(r"^- \[(.)\] (\d+)\. (.*)$")
-NOTE_RE = re.compile(r"^\s+- (evidence|skipped|superseded): ")
+REALMS = os.path.join(SCRIPTS, "realms.py")
+TODO = os.path.join(os.path.dirname(os.path.dirname(SCRIPTS)),
+                    "todo", "scripts", "todo.py")
+WORKER = os.path.join(os.path.dirname(SCRIPTS), "references", "worker.md")
 DECISION_COLUMNS = ["time", "step", "choice", "why", "reversible"]
+# todo.py exit code for "no open item"; see `todo.py help`.
+TODO_NO_CURRENT = 1
 
 
 class PlanError(Exception):
@@ -66,73 +66,47 @@ def plan_path(create=False):
     return os.path.join(session_dir(create), "plan.md")
 
 
-def load_lines():
+def existing_plan():
     path = plan_path()
     if not os.path.exists(path):
         raise PlanError(f"no plan at {path}; "
                         "run `plan.py init <playbook> --goal TEXT`")
-    with open(path, encoding="utf-8") as f:
-        return f.read().splitlines()
+    return path
 
 
-def save_lines(lines):
-    """Renumber steps 1..N and write plan.md."""
-    n = 0
-    for i, line in enumerate(lines):
-        m = STEP_RE.match(line)
-        if m:
-            n += 1
-            lines[i] = f"- [{m.group(1)}] {n}. {m.group(3)}"
-    with open(plan_path(), "w", encoding="utf-8") as f:
-        f.write("\n".join(lines) + "\n")
+def todo(*args):
+    return subprocess.run([sys.executable, TODO, *args],
+                          capture_output=True, text=True)
 
 
-def steps(lines):
-    """Return [(line_index, state, number, text)]."""
-    out = []
-    for i, line in enumerate(lines):
-        m = STEP_RE.match(line)
-        if m:
-            out.append((i, m.group(1), int(m.group(2)), m.group(3)))
-    return out
+def todo_ok(*args):
+    result = todo(*args)
+    if result.returncode != 0:
+        raise PlanError(result.stderr.strip())
+    return result.stdout
 
 
-def find_step(lines, n):
-    for step in steps(lines):
-        if step[2] == n:
-            return step
-    raise PlanError(f"no step {n}; `plan.py show` lists "
-                    f"{len(steps(lines))} steps")
-
-
-def end_of_step(lines, i):
-    """Index just past step line i and its note."""
-    if i + 1 < len(lines) and NOTE_RE.match(lines[i + 1]):
-        return i + 2
-    return i + 1
-
-
-def set_state(lines, n, state, kind, note):
-    if not one_line(note):
-        raise PlanError(f"step {n}: {kind} note is blank")
-    i, _, _, text = find_step(lines, n)
-    end = end_of_step(lines, i)
-    lines[i:end] = [f"- [{state}] {n}. {text}",
-                    f"      - {kind}: {one_line(note)}"]
+def current_step(path):
+    """Text of the first open step, or None when every step is closed."""
+    result = todo("next", path)
+    if result.returncode == TODO_NO_CURRENT:
+        return None
+    if result.returncode != 0:
+        raise PlanError(result.stderr.strip())
+    return result.stdout.strip()
 
 
 def one_line(text):
     return " ".join(text.split())
 
 
-def playbook_section(name):
-    """Return section lines for a playbook: heading, target, steps."""
+def playbook_steps(name):
+    """Return the playbook's numbered `## Steps` items, one line each."""
     result = subprocess.run([sys.executable, REALMS, "path", name],
                             capture_output=True, text=True)
     if result.returncode != 0:
         raise PlanError(result.stderr.strip())
     path = result.stdout.strip()
-    meta = read_frontmatter(path)
     with open(path, encoding="utf-8") as f:
         body = f.read().splitlines()
     items, in_steps = [], False
@@ -149,132 +123,70 @@ def playbook_section(name):
             items[-1] += " " + line.strip()
     if not items:
         raise PlanError(f"{path}: no numbered list under '## Steps'")
-    section = ["", f"## Playbook: {name}", ""]
-    if meta.get("route") == "skill":
-        section += [f"Target skill: {meta['target']}", ""]
-    section += [f"- [ ] 0. {item}" for item in items]
-    return section
+    return items
+
+
+def cmd_path(args):
+    print(plan_path())
 
 
 def cmd_init(args):
     path = plan_path(create=True)
-    if os.path.exists(path) and not args.force:
-        with open(path, encoding="utf-8") as f:
-            open_steps = [s for s in steps(f.read().splitlines()) if s[1] == " "]
-        if open_steps:
-            raise PlanError(f"active plan at {path} has {len(open_steps)} open "
-                            "steps; finish it, use `reroute`, or pass --force")
-    section = playbook_section(args.playbook)
+    steps = playbook_steps(args.playbook)
+    if os.path.exists(path):
+        if not args.force and current_step(path) is not None:
+            raise PlanError(f"active plan at {path} has open steps; finish "
+                            "it, use `reroute`, or pass --force")
+        todo_ok("delete", path)
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    lines = ["# Plan", "", f"Goal: {one_line(args.goal)}",
-             "", f"Playbook: {args.playbook}"] + section
-    save_lines(lines)
+    todo_ok("create", path, one_line(args.goal))
+    for step in steps:
+        todo_ok("append", path, step)
     print(path)
 
 
-def cmd_show(args):
-    print(f"<!-- {plan_path()} -->")
-    print("\n".join(load_lines()))
-
-
-def cmd_check(args):
-    lines = load_lines()
-    set_state(lines, args.n, "x", "evidence", args.evidence)
-    save_lines(lines)
-
-
-def cmd_skip(args):
-    lines = load_lines()
-    set_state(lines, args.n, "-", "skipped", args.reason)
-    save_lines(lines)
-
-
-def cmd_add(args):
-    lines = load_lines()
-    new = f"- [ ] 0. {one_line(args.text)}"
-    if args.after is None:
-        all_steps = steps(lines)
-        at = end_of_step(lines, all_steps[-1][0]) if all_steps else len(lines)
-    elif args.after == 0:
-        first = steps(lines)
-        at = first[0][0] if first else len(lines)
-    else:
-        at = end_of_step(lines, find_step(lines, args.after)[0])
-    lines.insert(at, new)
-    save_lines(lines)
-
-
 def cmd_reroute(args):
-    lines = load_lines()
-    section = playbook_section(args.playbook)
-    for _, state, n, _ in steps(lines):
-        if state == " ":
-            set_state(lines, n, "~", "superseded",
-                      f"rerouted to {args.playbook}: {args.reason}")
-    for i, line in enumerate(lines):
-        if line.startswith("Playbook: "):
-            lines[i] = f"{line} → {args.playbook}"
-            break
-    section[3:3] = [f"Reroute reason: {one_line(args.reason)}", ""]
-    save_lines(lines + section)
+    path = existing_plan()
+    steps = playbook_steps(args.playbook)
+    reason = one_line(args.reason)
+    log_decision(path, f"reroute to {args.playbook}", reason, True)
+    while current_step(path) is not None:
+        todo_ok("strike", path, f"rerouted to {args.playbook}: {reason}")
+    for step in steps:
+        todo_ok("append", path, step)
 
 
-def decisions_path():
-    return os.path.join(os.path.dirname(plan_path()), "decisions.tsv")
+def decisions_path(path):
+    return os.path.join(os.path.dirname(path), "decisions.tsv")
 
 
-def cmd_decide(args):
-    lines = load_lines()
-    open_steps = [s[2] for s in steps(lines) if s[1] == " "]
+def log_decision(path, choice, why, reversible):
     row = [time.strftime("%Y-%m-%dT%H:%M:%S"),
-           str(open_steps[0]) if open_steps else "-",
-           one_line(args.choice), one_line(args.why),
-           "no" if args.irreversible else "yes"]
-    path = decisions_path()
-    new_file = not os.path.exists(path)
-    with open(path, "a", encoding="utf-8") as f:
+           one_line(current_step(path) or "-"),
+           one_line(choice), one_line(why), "yes" if reversible else "no"]
+    log = decisions_path(path)
+    new_file = not os.path.exists(log)
+    with open(log, "a", encoding="utf-8") as f:
         if new_file:
             f.write("\t".join(DECISION_COLUMNS) + "\n")
         f.write("\t".join(row) + "\n")
 
 
+def cmd_decide(args):
+    log_decision(existing_plan(), args.choice, args.why, not args.irreversible)
+
+
 def cmd_decisions(args):
-    load_lines()
-    path = decisions_path()
-    if not os.path.exists(path):
+    log = decisions_path(existing_plan())
+    if not os.path.exists(log):
         print("(no decisions logged)")
         return
-    with open(path, encoding="utf-8") as f:
+    with open(log, encoding="utf-8") as f:
         rows = [line.split("\t") for line in f.read().splitlines() if line]
     print("| " + " | ".join(rows[0]) + " |")
     print("|" + "|".join(" --- " for _ in rows[0]) + "|")
     for row in rows[1:]:
         print("| " + " | ".join(row) + " |")
-
-
-def cmd_status(args):
-    lines = load_lines()
-    open_steps, blank = [], []
-    for i, state, n, text in steps(lines):
-        if state == " ":
-            open_steps.append((n, text))
-            continue
-        note = lines[i + 1] if i + 1 < len(lines) else ""
-        m = NOTE_RE.match(note)
-        if not m or not note[m.end():].strip():
-            blank.append((n, text))
-    if not open_steps and not blank:
-        print("all steps closed")
-        return 0
-    if open_steps:
-        print(f"{len(open_steps)} open steps:")
-        for n, text in open_steps:
-            print(f"  {n}. {text}")
-    if blank:
-        print(f"{len(blank)} closed steps without evidence or reason:")
-        for n, text in blank:
-            print(f"  {n}. {text}")
-    return 1
 
 
 def cmd_brief(args):
@@ -291,31 +203,17 @@ def main():
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
 
+    sub.add_parser("path", help="print the plan path") \
+        .set_defaults(func=cmd_path)
+
     p = sub.add_parser("init", help="create plan.md from a playbook")
     p.add_argument("playbook")
     p.add_argument("--goal", required=True)
     p.add_argument("--force", action="store_true",
-                   help="overwrite a plan that still has open steps")
+                   help="replace a plan that still has open steps")
     p.set_defaults(func=cmd_init)
 
-    sub.add_parser("show", help="print the plan").set_defaults(func=cmd_show)
-
-    p = sub.add_parser("check", help="close a step with evidence")
-    p.add_argument("n", type=int)
-    p.add_argument("--evidence", required=True)
-    p.set_defaults(func=cmd_check)
-
-    p = sub.add_parser("skip", help="close a step with a reason")
-    p.add_argument("n", type=int)
-    p.add_argument("--reason", required=True)
-    p.set_defaults(func=cmd_skip)
-
-    p = sub.add_parser("add", help="add a step (end of plan by default)")
-    p.add_argument("text")
-    p.add_argument("--after", type=int, help="insert after step N (0 = first)")
-    p.set_defaults(func=cmd_add)
-
-    p = sub.add_parser("reroute", help="supersede open steps, append playbook")
+    p = sub.add_parser("reroute", help="strike open steps, append playbook")
     p.add_argument("playbook")
     p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_reroute)
@@ -328,8 +226,6 @@ def main():
 
     sub.add_parser("decisions", help="print the decision log") \
         .set_defaults(func=cmd_decisions)
-    sub.add_parser("status", help="exit 0 when every step is closed with a "
-                   "note").set_defaults(func=cmd_status)
     sub.add_parser("brief", help="print a sub-agent prompt scaffold") \
         .set_defaults(func=cmd_brief)
 

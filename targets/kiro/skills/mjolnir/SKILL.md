@@ -17,9 +17,9 @@ repos extend it by adding playbook and principle files.
 
 ```bash
 MJOLNIR_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
-MJOLNIR_EDITOR=~/.kiro/skills/home/editor/scripts/run-editor.sh
 MJOLNIR_REALMS=~/.kiro/skills/home/mjolnir/scripts/realms.py
 MJOLNIR_PLAN=~/.kiro/skills/home/mjolnir/scripts/plan.py
+MJOLNIR_TODO=~/.kiro/skills/home/todo/scripts/todo.py
 MJOLNIR_WORKER=~/.kiro/skills/home/mjolnir/references/worker.md
 ```
 
@@ -33,9 +33,9 @@ These hold whatever path the flow takes.
 2. Inside a run, principle-never-block-on-the-operator replaces the
    ask-before-acting parts of steering (no-rush); every other steering rule
    still holds.
-3. The plan file is the record: every playbook step MUST be in `plan.md`
-   before it is acted on, and each MUST end checked with evidence or skipped
-   with a reason via `$MJOLNIR_PLAN`.
+3. The plan file is the record: every playbook step MUST be in the plan
+   before it is acted on, and each MUST end crossed with evidence or struck
+   with a reason via `$MJOLNIR_TODO`.
 4. Principles: load the principle skill before applying it. The reply names
    each applied principle and the choice it changed, citing only principle
    skills loaded this session.
@@ -116,10 +116,11 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Open the plan"
 
 1. `$MJOLNIR_PLAN init <playbook> --goal '<goal>'`; it prints the plan path.
 2. When no playbook fit in Step 2, add the missing steps with
-   `$MJOLNIR_PLAN add`.
-3. `$MJOLNIR_EDITOR show file <plan path>`.
-4. For `route: skill` playbooks, load the target skill named by
-   `$MJOLNIR_PLAN show` and follow its steps, keeping every invariant.
+   `$MJOLNIR_TODO append "$($MJOLNIR_PLAN path)" '<step>'`.
+3. Print `<plan path>`.
+4. For `route: skill` playbooks, load the target skill shown in the Route
+   column of `$MJOLNIR_REALMS list` and follow its steps, keeping every
+   invariant.
 
 
 ### Step 4: Execute
@@ -130,14 +131,14 @@ Goal: each step done with evidence.
 $MJOLNIR_TILING activity set "mjolnir(<playbook>): Execute"
 ```
 
-1. Take the next unchecked step from `$MJOLNIR_PLAN show`.
+1. Take the current step from `$MJOLNIR_TODO next "$($MJOLNIR_PLAN path)"`.
 2. Load every principle skill the step names before acting. These loads
    have no dependencies; make all calls in parallel.
 3. Do the step directly or delegate per invariants 7 and 8.
 4. Run the check the playbook step names (test, repro, diff read). Pass:
    the expected output. Fail: redo sub-step 3 or escalate per invariant 9.
-5. `$MJOLNIR_PLAN check <n> --evidence '<command or file:line and result>'`,
-   or `$MJOLNIR_PLAN skip <n> --reason '<why>'`.
+5. `$MJOLNIR_TODO cross "$($MJOLNIR_PLAN path)" '<command or file:line and
+   result>'`, or `$MJOLNIR_TODO strike "$($MJOLNIR_PLAN path)" '<why>'`.
 6. When attempts fail, escalate per invariant 9.
 
 
@@ -150,8 +151,8 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Follow the operator"
 ```
 
 1. Classify each new operator message as a question (answer it, then
-   continue), a steer inside the route (adapt with `$MJOLNIR_PLAN add` or
-   `skip`, announce in one line), or a new route.
+   continue), a steer inside the route (adapt with `$MJOLNIR_TODO insert`,
+   `append`, or `strike`, announce in one line), or a new route.
 2. New route: `$MJOLNIR_PLAN reroute <playbook> --reason '<why>'`, announce
    it, and go back to Step 3.
 3. An operator stop halts all work; sub-agents report where they stand.
@@ -165,8 +166,8 @@ Goal: prove it and hand back.
 $MJOLNIR_TILING activity set "mjolnir(<playbook>): Verify and report"
 ```
 
-1. Run `$MJOLNIR_PLAN status`, the oracle. Pass: exit 0. Fail: return to
-   Step 4 for the steps it lists.
+1. Run `$MJOLNIR_TODO next "$($MJOLNIR_PLAN path)"`, the oracle. Pass: exit
+   1, no open step. Fail: exit 0, return to Step 4 for the step it prints.
 2. Write the reply in the playbook's Reply shape per principle-no-yapping:
    evidence verbatim, claims labelled measured/inferred/guess, applied
    principles named, and the decisions from `$MJOLNIR_PLAN decisions`.
@@ -176,7 +177,7 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Verify and report"
 
 | Status               | Criteria                                                   |
 |----------------------|------------------------------------------------------------|
-| `DONE`               | `$MJOLNIR_PLAN status` exits 0, every step has evidence or a skip reason, reply posted with verification output |
+| `DONE`               | `$MJOLNIR_TODO next` on the plan exits 1, every step crossed or struck with a comment, reply posted with verification output |
 | `DONE_WITH_CONCERNS` | Work verified, but a verification tool was unavailable, a sub-agent returned empty and was replaced, or `realms.py` reported missing principle skills |
-| `BLOCKED`            | `realms.py` or `plan.py` exits non-zero, an irreversible action awaits the operator, three failed attempts at one step, or a dead end after attack-the-premise; report what was tried and the plan path |
+| `BLOCKED`            | `realms.py` or `plan.py` exits non-zero, `todo.py` exits 2, an irreversible action awaits the operator, three failed attempts at one step, or a dead end after attack-the-premise; report what was tried and the plan path |
 | `NEEDS_CONTEXT`      | The request has no checkable goal and none can be inferred, or it needs a preference call no experiment can settle |
