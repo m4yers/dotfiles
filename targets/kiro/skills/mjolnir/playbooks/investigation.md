@@ -31,6 +31,7 @@ only by reroute to bug-fix or feature.
 ## Reply
 
 The answer first, then citations. These should be brief, at the logical level.
-Use diagrams where it helps explanation, or you are explaining the flow or
-structure of things For are-we-sure questions, give a real judgment, not a
+Prefer structured answers: lists, tables and diagrams.
+
+For are-we-sure questions, give a real judgment, not a
 hedge. After a `think` run, link its `report.md` and name the top-ranked model.
