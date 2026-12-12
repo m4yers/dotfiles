@@ -34,7 +34,8 @@ TH_LABEL="<2-3 word summary of the question, e.g. MV refresh stall>"
 1. Every agent task MUST run as an isolated sub-agent, even when it is the
    only entry in a `ready` batch, because inlining would let one context see
    another task's work and break the independence the graph enforces.
-2. Pass every ready entry's `model` through as the subagent stage `model`.
+2. Dispatch every ready entry to the sub-agent its `model` maps to in the
+   agent-dispatch helper; the sub-agent's config pins the model.
 3. If dispatch to a pinned model fails (e.g. `grok-4.7` is unavailable), run
    `$TH_LOOM runtime fail "$TH_WD" <task-address> --message <reason>` and
    stop with BLOCKED. Never substitute another model, because the run's
@@ -87,7 +88,7 @@ TH_LABEL="<2-3 word summary of the question, e.g. MV refresh stall>"
    Otherwise every `ready[]` entry is `kind: agent`; tool tasks already
    ran inside `runtime next`.
 4. Dispatch every `ready[]` entry in parallel per the agent-dispatch
-   helper, using the `subagent` `stages` array with no `depends_on`.
+   helper, one sub-agent call per entry.
 5. Complete each entry after its sub-agent returns, one call per entry,
    then repeat from sub-step 2:
    ```bash
@@ -108,16 +109,24 @@ TH_LABEL="<2-3 word summary of the question, e.g. MV refresh stall>"
 
 `$TH_LOOM runtime next` yields ready agent tasks with their `prompt_path`
 already rendered from the task's materialised `input.yaml`. Dispatch every
-entry, including a lone one, via the `subagent` MCP tool with `role: trusted`
-(grants file-read/write access).
+entry, including a lone one, to the custom sub-agent its `model` maps to.
+Kiro pins a sub-agent's model in its config (`~/.kiro/agents/<name>.json`),
+not per call, so the sub-agent name selects the model:
 
-The sub-agent's `prompt_template` should instruct it to `fs_read` the
-`prompt_path` and follow it. Every think agent entry except `rubric-build`
-carries a `model` field; pass it through unchanged as the subagent stage's
-`model`. Leave `model` unset for `rubric-build` (orchestrator default). The
-agent MUST write its output only via `$TH_LOOM output init` and
-`$TH_LOOM output add`, as the rendered prompt instructs; it never hand-writes
-`output.yaml`.
+| Entry `model`         | Sub-agent      |
+|-----------------------|----------------|
+| `claude-opus-5.5`     | `trusted-opus` |
+| `gpt-5.6-sol`         | `trusted-gpt`  |
+| `grok-4.7`            | `trusted-grok` |
+| none (`rubric-build`) | `trusted-opus` |
+
+A `model` missing from this table, or a sub-agent missing from the session,
+is a failed pinned dispatch (Rule 3).
+
+The sub-agent's prompt should instruct it to `fs_read` the `prompt_path`
+and follow it. The agent MUST write its output only via `$TH_LOOM output
+init` and `$TH_LOOM output add`, as the rendered prompt instructs; it never
+hand-writes `output.yaml`.
 
 Complete the task in a separate tool turn after the sub-agent returns.
 `runtime complete` validates the output against the task's `io.yaml`; treat

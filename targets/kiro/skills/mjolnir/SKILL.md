@@ -111,7 +111,7 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Execute"
 1. Take the current step from `$MJOLNIR_TODO next "$($MJOLNIR_PLAN path)"`.
 2. Load every skill in the step's `Use skills:` sentence before acting.
    These loads have no dependencies; make all calls in parallel.
-3. Do the step directly or delegate it to a sub-agent (`subagent_trusted`)
+3. Do the step directly or delegate it to a sub-agent (`trusted-opus`)
    whose prompt is the output of `$MJOLNIR_PLAN brief --goal --scope
    --criteria --files`; see [worker rules](references/worker.md). A retry
    goes to a fresh sub-agent with `--prior-report <file>`. Use skills:
