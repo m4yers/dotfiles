@@ -32,7 +32,7 @@ When in doubt, finish the request first. Decide at the end, when the
 durability of the lesson is clear.
 
 If the issue is fixed in the same session, delete its item as the fix now
-rule below says (`retro-table.py --decision applied`).
+rule below says (`retro-table.sh --decision applied`).
 
 ## Propose and queue
 
@@ -63,7 +63,7 @@ write, then end the response with:
   project's AGENTS.md or README; ask the user only when none exist. Prose
   target: follow the `retro` skill's Apply Rules, including autochecks
   for skills and `LINT_WIDTH` for steering and prompts. Then run
-  `python3 ~/.kiro/skills/home/retro/scripts/retro-table.py --delete <key>
+  `~/.kiro/skills/home/retro/scripts/retro-table.sh --delete <key>
   --decision applied`, where `<key>` is the file stem of the path
   write-retro-item.py printed; add `--force-deferred` when the item
   targets the retro skill itself.
