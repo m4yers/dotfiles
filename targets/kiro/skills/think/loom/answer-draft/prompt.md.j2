@@ -23,7 +23,7 @@ independence the workflow is built on.
 
 Required artifacts:
 
-- `headline` — one-sentence summary.
+- `headline` — one short sentence, at most 200 characters.
 - `body` — full markdown answer with the reasoning the
   reader needs to act on the result.
 - `key_claims` — at least one load-bearing claim, each
@@ -56,3 +56,6 @@ $LOOM output add "$WD" --task {{ input.__task.id }} \
 # or, with no assumptions:
 #   --set-json 'assumptions=[]'
 ```
+
+If `output add` exits non-zero with `OutputSchemaError`, fix the field it
+names and rerun it until it succeeds. Do not report until it does.
