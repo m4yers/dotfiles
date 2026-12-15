@@ -110,11 +110,13 @@ def main(inp_path: str, out_path: str) -> None:
     audio_list.write_text("".join(f"file '{b['wav']}'\n" for b in beats))
     expected = round(sum(b["duration_s"] for b in beats), 3)
     video = work / "video.mp4"
+    # yuv420p before fps converts each still once instead of every
+    # duplicated frame; ass then draws on yuv per output frame.
     subprocess.run([
         imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-hide_banner", "-loglevel", "error",
         "-f", "concat", "-safe", "0", "-i", str(frame_list),
         "-f", "concat", "-safe", "0", "-i", str(audio_list),
-        "-vf", f"fps={FPS},format=yuv420p,ass=subs.ass:fontsdir={FONTS_DIR}",
+        "-vf", f"format=yuv420p,fps={FPS},ass=subs.ass:fontsdir={FONTS_DIR}",
         "-c:v", "libx264", "-tune", "stillimage", "-crf", CRF,
         "-c:a", "aac", "-b:a", AUDIO_BITRATE, "-movflags", "+faststart",
         "-t", f"{expected:.3f}", str(video)], check=True, cwd=work)

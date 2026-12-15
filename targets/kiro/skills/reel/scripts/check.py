@@ -19,9 +19,11 @@ Python is pinned to 3.11 because onnxruntime (a faster-whisper dependency)
 has cp311 wheels for glibc 2.17 only up to 1.16.3; newer ones need 2.28.
 """
 import difflib
+import os
 import re
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import imageio_ffmpeg
@@ -42,6 +44,9 @@ FONT = "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"
 # the #1e1e1e background by more than 40 levels (well past x264 noise) means
 # the slide overflowed and the page clipped it.
 EDGE_ROWS, BG_LEVEL, EDGE_DELTA = 24, 0x1E, 40
+# 16 Whisper threads: base.en on a 111 s clip measured 5.8 s at the default
+# 4, 3.1 s at 16, and 3.4 s at 32, with the same transcript.
+WHISPER_THREADS = min(16, os.cpu_count() or 1)
 
 
 def probe(video: str) -> tuple[float, bool, str]:
@@ -65,7 +70,8 @@ def transcribe(video: str, work: Path) -> str:
     wav = work / "check16k.wav"
     subprocess.run([FF, "-y", "-loglevel", "error", "-i", video, "-vn", "-ac", "1",
                     "-ar", "16000", str(wav)], check=True)
-    model = WhisperModel("base.en", device="cpu", compute_type="int8")
+    model = WhisperModel("base.en", device="cpu", compute_type="int8",
+                         cpu_threads=WHISPER_THREADS)
     segments, _ = model.transcribe(str(wav))
     return " ".join(s.text.strip() for s in segments)
 
@@ -80,17 +86,21 @@ def sheets(video: str, beat_times: list[dict], work: Path,
            findings: list[str]) -> list[dict]:
     thumbs = work / "thumbs"
     thumbs.mkdir(exist_ok=True)
+
+    def grab(bt: dict) -> None:  # one ffmpeg seek per beat, all in parallel
+        mid = (bt["start_s"] + bt["end_s"]) / 2
+        subprocess.run([FF, "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", video,
+                        "-frames:v", "1", str(thumbs / f"{bt['beat_id']}.png")], check=True)
+
+    with ThreadPoolExecutor(len(beat_times)) as pool:
+        list(pool.map(grab, beat_times))
     font = ImageFont.truetype(FONT, 22)
     out, per = [], COLS * ROWS
     for n in range(0, len(beat_times), per):
         group = beat_times[n:n + per]
         sheet = Image.new("RGB", (COLS * TW, ((len(group) - 1) // COLS + 1) * TH), "#444")
         for i, bt in enumerate(group):
-            png = thumbs / f"{bt['beat_id']}.png"
-            mid = (bt["start_s"] + bt["end_s"]) / 2
-            subprocess.run([FF, "-y", "-loglevel", "error", "-ss", f"{mid:.3f}", "-i", video,
-                            "-frames:v", "1", str(png)], check=True)
-            frame = Image.open(png)
+            frame = Image.open(thumbs / f"{bt['beat_id']}.png")
             if clipped(frame):
                 findings.append(f"{bt['beat_id']}: content reaches the bottom edge and is "
                                 "likely clipped; cut lines or bullets")

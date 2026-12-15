@@ -39,8 +39,14 @@ Revision round: close the notes below on the previous storyboard.
 ## Task
 
 {% if input.prev_storyboard %}
-1. Revise the previous storyboard so every note is closed. Change nothing
-   a note does not ask for, because unchanged beats already passed review.
+1. Seed the output file with the previous storyboard, so a revision edits
+   only the beats the notes name instead of rewriting the whole file:
+   ```bash
+   python3 -c 'import json, sys, yaml; json.dump(yaml.safe_load(open(sys.argv[1]))["prev_storyboard"], open(sys.argv[2], "w"), indent=1)' \
+       '{{ input.__task.workdir }}/input.yaml' /tmp/{{ input.slug }}-storyboard.json
+   ```
+2. Close every note with targeted edits to that file. Change nothing a note
+   does not ask for, because unchanged beats already passed review.
 {% else %}
 1. Ultrathink about the subject, the brief, and the sources: what is the
    one thing the operator should understand, and what sequence of

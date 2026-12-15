@@ -25,9 +25,10 @@ narrated video saved under `~/.kiro-reels/`.
    Two or more agent tasks MUST go to parallel sub-agents.
 2. A failed task aborts the run; report BLOCKED with `error_path`, do not
    re-run it.
-3. `runtime complete` MUST run in its own tool turn, after the agent's
-   result is back and its `output_path` is non-empty, because a batched
-   `complete` marks the task done on stale or missing output.
+3. `runtime complete` MUST run only after the agent's result is back and
+   its `output_path` is non-empty, because a `complete` issued in parallel
+   with the agent's work marks the task done on stale or missing output.
+   Chain it after the write with `&&` instead of spending a turn on it.
 4. Run without operator interaction: take `subject` from the invocation or
    the conversation and put what the conversation established into
    `brief`.
@@ -74,13 +75,15 @@ narrated video saved under `~/.kiro-reels/`.
 3. Run every `ready[]` entry (all `kind: agent`) per the agent-dispatch
    helper; entries in one batch are independent, so dispatch them in
    parallel.
-4. After each entry's result is back, complete it in its own tool turn,
-   then repeat from sub-step 2:
+4. After each entry's result is back, complete it and advance in one
+   command; an inline task appends this to its `output add` with `&&`.
+   This is sub-step 2 again:
    ```bash
-   $REEL_LOOM runtime complete "$REEL_WD" <task-address>
+   $REEL_LOOM runtime complete "$REEL_WD" <task-address> && \
+       $REEL_LOOM runtime next "$REEL_WD"
    ```
-   Pass: it prints `ok`. Non-zero exit: BLOCKED with the task's
-   `schema-error.yaml`.
+   Pass: it prints `ok`, then the `runtime next` result. Non-zero exit
+   before `ok`: BLOCKED with the task's `schema-error.yaml`.
 5. Set tiling activity to Done, then read `publish-output`'s
    `output.yaml` and report its `status`, `video_path`, `duration_s`, and
    `open_notes` per `## Completion`:
