@@ -1,4 +1,4 @@
-version: 2
+version: 3
 input:
   type: object
   additionalProperties: false
@@ -21,6 +21,12 @@ input:
     shards: *id001
     design: *id001
     design_update: *id001
+    plan:
+      type:
+      - object
+      - 'null'
+      description: Accepted change plan (schemas/change-plan.yaml) on update;
+        null otherwise. Scopes the fix report to the plan's files.
     __loom: {}
   required:
   - skill_dir
@@ -31,6 +37,7 @@ input:
   - shards
   - design
   - design_update
+  - plan
   - __loom
 output:
   type: object
@@ -45,9 +52,18 @@ output:
       minimum: 0
     warnings: *id002
     infos: *id002
+    fix_report_path:
+      type: string
+      description: Findings the fix step applies; report_path unless a plan
+        scopes it.
+    fix_errors: *id002
+    fix_warnings: *id002
   required:
   - report_path
   - skill_dir
   - errors
   - warnings
   - infos
+  - fix_report_path
+  - fix_errors
+  - fix_warnings

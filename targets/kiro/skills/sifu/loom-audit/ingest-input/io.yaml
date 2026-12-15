@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -25,11 +25,11 @@ input:
       - object
       - 'null'
       description: Validated upstream (schemas/design.yaml or schemas/change-plan.yaml);
-        absent when not auditing a design.
+        null when not auditing a design.
     plan:
       type: *id001
       description: Validated upstream (schemas/design.yaml or schemas/change-plan.yaml);
-        absent when not auditing a design.
+        null when not auditing a design.
   required:
   - skill_dir
   - name
@@ -46,3 +46,5 @@ output:
   - category
   - type
   - design_kind
+  - design
+  - plan

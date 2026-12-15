@@ -1,11 +1,11 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class IngestInputInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     skill_dir: str
     name: str
     category: str
@@ -42,14 +42,14 @@ class IngestInputInput:
 
 @dataclass
 class IngestInputOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     skill_dir: str
     name: str
     category: str
     type: str
     design_kind: str
-    design: dict | None | None = None
-    plan: dict | None | None = None
+    design: dict | None
+    plan: dict | None
 
     @classmethod
     def from_dict(cls, d: dict) -> "IngestInputOutput":
@@ -59,8 +59,8 @@ class IngestInputOutput:
             category=d["category"],
             type=d["type"],
             design_kind=d["design_kind"],
-            design=d.get("design"),
-            plan=d.get("plan"),
+            design=d["design"],
+            plan=d["plan"],
         )
 
     def to_dict(self) -> dict:
@@ -70,8 +70,6 @@ class IngestInputOutput:
         out["category"] = self.category
         out["type"] = self.type
         out["design_kind"] = self.design_kind
-        if self.design is not None:
-            out["design"] = self.design
-        if self.plan is not None:
-            out["plan"] = self.plan
+        out["design"] = self.design
+        out["plan"] = self.plan
         return out

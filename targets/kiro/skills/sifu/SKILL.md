@@ -116,11 +116,13 @@ skills cite by name), and `prompt` (a prose instruction the agent carries out).
 size. Dispatch via the `subagent` MCP tool with `role: trusted` (grants
 file-read/write access); the `prompt_template` instructs the sub-agent to
 `fs_read` the `prompt_path` and follow it, writing its output only via
-`$SIFU_LOOM output init` then `$SIFU_LOOM output add`, never by hand.
+`$SIFU_LOOM output init` then `$SIFU_LOOM output add`, never by hand. Clients
+without `subagent` expose one tool per agent that takes only a prompt; there,
+call one with shell and file access (e.g. `subagent_amzn-builder`) per entry.
 
-Dispatch the entries of one chunk in a single `subagent` `stages` array with
-no `depends_on`; complete them afterwards per Rule 7, one `complete` per
-returned result.
+Dispatch the entries of one chunk in parallel (one `subagent` `stages` array
+with no `depends_on`, or all per-entry calls in one batch); complete them
+afterwards per Rule 7, one `complete` per returned result.
 
 ## Helper: Drive human gate
 

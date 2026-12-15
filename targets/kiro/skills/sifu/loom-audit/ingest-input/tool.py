@@ -6,4 +6,6 @@ from io_types import IngestInputInput, IngestInputOutput
 
 
 def ingest_input(inp: IngestInputInput) -> IngestInputOutput:
-    return IngestInputOutput.from_dict(inp.to_dict())
+    # Review passes neither; emit explicit nulls (loomv2 io.md §6 rule 5).
+    return IngestInputOutput.from_dict(
+        {"design": None, "plan": None, **inp.to_dict()})

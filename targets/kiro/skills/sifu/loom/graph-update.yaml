@@ -6,6 +6,7 @@
 # in sync across graph-create/update/review, then validate:
 #   $LOOM validate <skill-root> --graph <abs>/loom/graph-update.yaml
 # find -> gather -> change-plan loop (design-accept-update latch, fuel 5) -> modify-changes -> check-overlaps + audit -> modify -> final-review.
+# skill-modify reads the audit's fix report: findings in the plan's files only.
 # ============================================================
 tasks:
 - id: ingest-input
@@ -119,9 +120,9 @@ tasks:
   - audit-core
   input:
     skill_dir: ${task:audit-core:skill_dir}
-    report_path: ${task:audit-core:report_path}
-    errors: ${task:audit-core:errors}
-    warnings: ${task:audit-core:warnings}
+    report_path: ${task:audit-core:fix_report_path}
+    errors: ${task:audit-core:fix_errors}
+    warnings: ${task:audit-core:fix_warnings}
 - id: final-review
   kind: human
   version: 2

@@ -5,7 +5,10 @@ its rule code, merges findings that cite one rule at one file
 (``findings.merge``), drops anything below the Info band, sorts
 by severity then confidence, writes ``<workdir>/report/report.md`` into
 the Errors / Warnings / Info band sections, and emits the path plus
-counts.
+counts. With a change plan (update), it also writes ``report-fix.md``
+holding only the findings in files the plan touched, so the fix step
+leaves the rest of the skill alone; without one, the fix report is
+``report.md``.
 """
 from __future__ import annotations
 
@@ -29,6 +32,24 @@ def _severity(check_id: str) -> int:
     return rules.severity_of(check_id)
 
 
+def _write(path: Path, findings: list[dict], inp: dict) -> dict[str, int]:
+    report_mod.create_report(path, inp["name"], inp["category"], inp["type"])
+    for f in findings:
+        report_mod.add_finding(
+            path, f["severity"], f["title"], f.get("file_line", ""),
+            f["description"], f["fix"], f["check_id"], f["confidence"],
+            also_at=f.get("also_at") or [],
+        )
+    report_mod.format_report(path)
+    return report_mod.count_findings(path)
+
+
+def _in_scope(f: dict, scope: set[str]) -> bool:
+    """True when any site the finding cites is a file the plan touched."""
+    sites = [f.get("file_line", ""), *(f.get("also_at") or [])]
+    return any(site.split(":", 1)[0] in scope for site in sites)
+
+
 def run(inp: dict) -> dict:
     raw: list[dict] = []
     for field in FINDING_FIELDS:
@@ -43,20 +64,23 @@ def run(inp: dict) -> dict:
     report_dir = Path(inp["__loom"]["workdir"]) / "report"
     report_dir.mkdir(parents=True, exist_ok=True)
     report_path = report_dir / "report.md"
-    report_mod.create_report(
-        report_path, inp["name"], inp["category"], inp["type"])
-    for f in merged:
-        report_mod.add_finding(
-            report_path, f["severity"], f["title"], f.get("file_line", ""),
-            f["description"], f["fix"], f["check_id"], f["confidence"],
-            also_at=f.get("also_at") or [],
-        )
-    report_mod.format_report(report_path)
-    counts = report_mod.count_findings(report_path)
+    counts = _write(report_path, merged, inp)
+
+    plan = inp.get("plan")
+    fix_path, fix_counts = report_path, counts
+    if plan:
+        scope = {c["path"] for c in plan["change_plan"]["files"]
+                 if c["action"] != "deleted"}
+        fix_path = report_dir / "report-fix.md"
+        fix_counts = _write(
+            fix_path, [f for f in merged if _in_scope(f, scope)], inp)
     return {
         "report_path": str(report_path),
         "skill_dir": inp["skill_dir"],
         "errors": counts["Errors"],
         "warnings": counts["Warnings"],
         "infos": counts["Info"],
+        "fix_report_path": str(fix_path),
+        "fix_errors": fix_counts["Errors"],
+        "fix_warnings": fix_counts["Warnings"],
     }
