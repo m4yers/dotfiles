@@ -9,7 +9,7 @@ from pathlib import Path
 
 from io_types import IngestInputInput, IngestInputOutput
 
-OUT_DIR = Path.home() / ".kiro-videos"
+OUT_DIR = Path.home() / ".kiro-reels"
 # 48 chars keeps file names readable in a Finder column.
 SLUG_MAX = 48
 # Host tools the scripts shell out to; uv also provides ffmpeg via pip.
@@ -29,7 +29,7 @@ def ingest_input(inp: IngestInputInput) -> IngestInputOutput:
     if absent:
         raise FileNotFoundError(f"sources do not exist: {absent}")
     slug = re.sub(r"[^a-z0-9]+", "-", subject.lower()).strip("-")[:SLUG_MAX].strip("-")
-    slug = slug or "explainer"
+    slug = slug or "reel"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     out, n = OUT_DIR / f"{slug}.mp4", 2
     while out.exists():

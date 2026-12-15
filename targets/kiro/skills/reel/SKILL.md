@@ -1,13 +1,13 @@
 ---
-name: explain-video
+name: reel
 type: workflow
-description: Renders a narrated explainer video of code, architecture, or an idea with timed slides, offline voice, and karaoke subtitles. Use when the user says "explain video", "video explaining".
+description: Renders a narrated reel of code, architecture, or an idea with timed slides, offline voice, and karaoke subtitles. Use when the user says "reel", "make a reel", "reel this".
 ---
 
-# Explain Video
+# Reel
 
 Explains code, architecture, a feature, or an idea to the operator as a short
-narrated video saved under `~/.kiro-videos/`.
+narrated video saved under `~/.kiro-reels/`.
 
 ## Parameters
 
@@ -38,23 +38,23 @@ narrated video saved under `~/.kiro-videos/`.
 
 1. Set tiling activity:
    ```bash
-   EV_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
-   $EV_TILING activity set "explain-video(<slug>): Ingest"
+   REEL_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
+   $REEL_TILING activity set "reel(<slug>): Ingest"
    ```
 2. Set up aliases, caller state, and the tiling layout:
    ```bash
-   EV_SKILLS=~/.kiro/skills
-   EV_ROOT=$EV_SKILLS/home/explain-video
-   EV_LOOM=$EV_SKILLS/home/loomv2/scripts/loom.sh
-   EV_SUBJECT='<one line: what to explain>'
-   EV_BRIEF='<what the conversation established, or empty>'
-   eval "$($EV_TILING layout build)"
+   REEL_SKILLS=~/.kiro/skills
+   REEL_ROOT=$REEL_SKILLS/home/reel
+   REEL_LOOM=$REEL_SKILLS/home/loomv2/scripts/loom.sh
+   REEL_SUBJECT='<one line: what to explain>'
+   REEL_BRIEF='<what the conversation established, or empty>'
+   eval "$($REEL_TILING layout build)"
    ```
-3. Init the run (auto workdir under `/tmp/explain-video/`):
+3. Init the run (auto workdir under `/tmp/reel/`):
    ```bash
-   EV_WD=$($EV_LOOM runtime init \
-       --loom-root "$EV_ROOT/loom" \
-       --set subject="$EV_SUBJECT" --set brief="$EV_BRIEF" \
+   REEL_WD=$($REEL_LOOM runtime init \
+       --loom-root "$REEL_ROOT/loom" \
+       --set subject="$REEL_SUBJECT" --set brief="$REEL_BRIEF" \
        --set 'sources[]=<abs path>')
    ```
 4. If `runtime init` fails: NEEDS_CONTEXT. On success: proceed to Step 2.
@@ -63,11 +63,11 @@ narrated video saved under `~/.kiro-videos/`.
 
 1. Set tiling activity:
    ```bash
-   $EV_TILING activity set "explain-video(<slug>): Drive the loop"
+   $REEL_TILING activity set "reel(<slug>): Drive the loop"
    ```
 2. Advance the graph; tool tasks run inside this call:
    ```bash
-   $EV_LOOM runtime next "$EV_WD"
+   $REEL_LOOM runtime next "$REEL_WD"
    ```
    Non-zero exit: BLOCKED, stderr carries `{failed_task, error_path}`.
    `done: true`: go to sub-step 5.
@@ -77,7 +77,7 @@ narrated video saved under `~/.kiro-videos/`.
 4. After each entry's result is back, complete it in its own tool turn,
    then repeat from sub-step 2:
    ```bash
-   $EV_LOOM runtime complete "$EV_WD" <task-address>
+   $REEL_LOOM runtime complete "$REEL_WD" <task-address>
    ```
    Pass: it prints `ok`. Non-zero exit: BLOCKED with the task's
    `schema-error.yaml`.
@@ -85,7 +85,7 @@ narrated video saved under `~/.kiro-videos/`.
    `output.yaml` and report its `status`, `video_path`, `duration_s`, and
    `open_notes` per `## Completion`:
    ```bash
-   $EV_TILING activity set "explain-video(<slug>): Done"
+   $REEL_TILING activity set "reel(<slug>): Done"
    ```
 
 ## Helper: Dispatch agent task
@@ -116,7 +116,7 @@ After 3 checks with no output, report BLOCKED with the task address and the
 | Status               | Criteria                                                   |
 |----------------------|------------------------------------------------------------|
 | `DONE`               | `publish-output` status `DONE`: the mp4 in                 |
-|                      | `~/.kiro-videos/` explains the subject per the brief,      |
+|                      | `~/.kiro-reels/` explains the subject per the brief,      |
 |                      | judged by the subject-aware review pass on top of the hard |
 |                      | checks; report its path and duration                       |
 | `DONE_WITH_CONCERNS` | `publish-output` status `DONE_WITH_CONCERNS`: mp4 copied   |
