@@ -7,5 +7,9 @@ What `design-author` populates for an `interface` skill. Rules live in
   API, Commands, branches).
 - `files` — one reference file per branch, plus example pages.
 - `tasks` — empty.
-- `rationale` — at most ~5 bullets: surface area, branching strategy,
-  alternatives rejected.
+- `cli_surface` — one entry per command: `command`, `args`, one-line
+  `description`.
+- `flow` — caller → script → what it touches, with what crosses each hop.
+- `behaviour` — state model, error and exit contract, invariants.
+- `decisions` — at most 5: surface area, branching strategy, alternatives
+  rejected.

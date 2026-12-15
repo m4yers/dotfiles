@@ -1,13 +1,15 @@
 # Skill design: proposed frontmatter, SKILL.md sections, files,
-# loomv2 tasks, CLI surface, and rationale. Produced by
-# design-author, consumed by design-render, design-checks,
-# skill-materialize, and the audit-design check.
+# loomv2 tasks, CLI surface, and the short review-card fields (flow,
+# behaviour, decisions, task labels). Produced by design-author,
+# consumed by design-render, design-checks, skill-materialize, and the
+# audit-design check. Card fields carry maxLength caps so `loom output
+# add` rejects prose that would not fit the 78-column card.
 type: object
 required:
 - frontmatter
 - sections
 - files
-- rationale
+- decisions
 additionalProperties: false
 properties:
   frontmatter:
@@ -63,6 +65,8 @@ properties:
           description: path relative to the skill directory
         purpose:
           type: string
+          maxLength: 70
+          description: one line on the card; the detail goes in content_outline
         content_outline:
           type: string
       additionalProperties: false
@@ -75,9 +79,14 @@ properties:
       required:
       - id
       - kind
+      - label
       - description
       additionalProperties: false
       properties:
+        label:
+          type: string
+          maxLength: 30
+          description: the task's role in at most ~5 words, shown on the card
         id:
           type: string
           description: kebab-case task id (graph entry id)
@@ -166,13 +175,11 @@ properties:
               type: string
               description: loom predicate; the loop continues while it is true
   cli_surface:
-    description: 'Optional. For tool/workflow skills with a main shim
+    description: 'Required for interface and tool skills, optional for
 
-      script, list the subcommands the shim exposes. The
+      workflows with a packaged shim: the commands callers run. The
 
-      design renderer presents this as the skill''s API
-
-      contract.
+      card shows one row per command.
 
       '
     type: array
@@ -188,16 +195,42 @@ properties:
           description: subcommand name (e.g. "ingest", "next")
         args:
           type: string
+          maxLength: 24
           description: optional argv signature like "<workdir> [--task ID]"
         description:
           type: string
+          maxLength: 50
           description: 1-line description of what the subcommand does
-  rationale:
-    type: string
-    description: 'Why this design fits the skill''s purpose, in at most ~5
-
-      sentences or bullets: decisions made and alternatives
-
-      rejected, nothing else.
-
-      '
+  flow:
+    description: 'How it works for non-workflow skills, as hops from the
+      caller to what the skill touches (caller -> script -> file). Workflows
+      leave it empty; the card draws their tasks instead.'
+    type: array
+    maxItems: 5
+    items:
+      type: object
+      required: [from, to, label]
+      additionalProperties: false
+      properties:
+        from: {type: string, maxLength: 40}
+        to: {type: string, maxLength: 40}
+        label: {type: string, maxLength: 60, description: what crosses the hop}
+  behaviour:
+    description: Key behaviours and invariants the reviewer must agree with,
+      one line each at the logical level.
+    type: array
+    maxItems: 7
+    items: {type: string, maxLength: 74}
+  decisions:
+    description: Design choices and the alternative each rejects, one line
+      each.
+    type: array
+    minItems: 1
+    maxItems: 5
+    items:
+      type: object
+      required: [choice, because]
+      additionalProperties: false
+      properties:
+        choice: {type: string, maxLength: 24}
+        because: {type: string, maxLength: 50}

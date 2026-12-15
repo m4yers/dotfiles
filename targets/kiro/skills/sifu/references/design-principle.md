@@ -8,5 +8,5 @@ What `design-author` populates for a `principle` skill. Rules live in
   Completion.
 - `files` — empty; SKILL.md is the only file.
 - `tasks` — empty.
-- `rationale` — at most ~3 bullets: the rule, why it stands alone, which
-  skills cite it.
+- `behaviour` — the rule in one line.
+- `decisions` — at most 3: why it stands alone, which skills cite it.

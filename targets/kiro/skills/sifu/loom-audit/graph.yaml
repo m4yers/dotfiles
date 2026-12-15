@@ -289,7 +289,7 @@ tasks:
     shard_16_findings: ${task:audit-shard-16:findings}
 - id: audit-design
   kind: agent
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - audit-autochecks
@@ -302,7 +302,7 @@ tasks:
     findings: []
 - id: audit-design-update
   kind: agent
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - audit-autochecks

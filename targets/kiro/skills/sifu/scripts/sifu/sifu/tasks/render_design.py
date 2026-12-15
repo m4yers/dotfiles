@@ -1,174 +1,185 @@
-"""Tool task: render the `design` agent's YAML output as a
-human-readable markdown report.
+"""Tool task: render the `design-author` output as a review card.
 
-The `design` agent emits a structured YAML at
-`tasks/NN-design/output.yaml`. That YAML interleaves
-multiline literal blocks for `sections[].outline`,
-`files[].content_outline`, and `rationale`, which makes it
-hard to scan during the `design-review` human gate. This
-tool reads the YAML and writes a markdown rendering to
-`<task_workdir>/design.md` so the gate can show prose to
-the user instead of YAML.
+The design-review gate shows this card instead of the design YAML. It
+stays at the logical level and fits one terminal screen: what the skill
+is, how it works (a hop chain, or a top-down stage view of the loomv2
+tasks for workflows), its commands, key behaviours, files and
+decisions, one line each. Long section and file outlines stay in the
+design YAML, where skill-materialize reads them.
 
-The rendered file is read-only presentation. The canonical
-edit target remains the upstream design YAML — edits round-
-trip back to YAML and are copied into the design-review
-output by the gate.
+The card is plain fixed-width text so it reads the same in vim, `less`
+or `cat`. It is read-only presentation; edits go through revise.
 """
 from __future__ import annotations
 
-from pathlib import Path
+import re
+import textwrap
 
-import yaml
-
-
-from sifu.utils import emit, fail
-
-
-_SKILL_ROOT = Path(__file__).resolve().parents[4]
+# Card width: two columns under the 80-char authoring ceiling (§5.7) so
+# the editor pane never wraps a line.
+WIDTH = 78
+# Name column of the stage view; longer task ids push the label right.
+_TASK_COL = 24
+_GLYPH = {"tool": "○", "agent": "◆", "human": "▣", "subgraph": "◫"}
+_LEGEND = "○ tool  ◆ agent  ▣ you  ◫ subgraph  ? conditional  ┐┘ loop"
+# `loom/<task>/` or `loom-<name>/<task>/` task folder paths.
+_TASK_FOLDER = re.compile(r"^(loom[a-z0-9-]*)/[a-z][a-z0-9-]*/")
 
 
 def _render(design: dict) -> str:
-    """Render the design YAML payload as a high-level markdown
-    overview. Layout depends on `frontmatter.type`:
-
-    - For workflow skills: folder tree, CLI surface, per-task
-      sections (each task gets its own section so descriptions
-      have room), and rationale. The `sections` field is rendered
-      only when present, since the workflow skill template
-      already standardises SKILL.md structure.
-    - For all other skill types: folder tree, sections, files,
-      tasks (table — usually empty), rationale.
-
-    Skips deeply detailed `content_outline` blocks — those live
-    in the YAML and feed materialize.
-    """
-    lines: list[str] = []
-
+    """Return the review card for one design payload."""
     fm = design.get("frontmatter") or {}
-    name = fm.get("name", "<unnamed>")
-    skill_type = fm.get("type", "<no-type>")
-    description = (fm.get("description") or "").strip()
-    is_workflow = skill_type == "workflow"
-
-    lines.append(f"# Design: `{name}` ({skill_type})")
-    lines.append("")
-    if description:
-        lines.append("> " + description.replace("\n", "\n> "))
-        lines.append("")
-
-    # Folder tree of all files (paths from design.files[]).
-    files = design.get("files") or []
-    paths = sorted(str((f.get("path") or "").strip())
-                   for f in files
-                   if (f.get("path") or "").strip())
-    lines.append("## Folder structure")
-    lines.append("")
-    lines.append("```")
-    lines.extend(_render_tree(name, paths))
-    lines.append("```")
-    lines.append("")
-
-    # CLI surface — workflow-type skills typically declare one;
-    # also rendered for non-workflow types when present. Rendered
-    # as a wrapping bullet list (not a table) so it reflows to the
-    # mdformat wrap width instead of forcing a wide aligned table.
-    cli = design.get("cli_surface") or []
-    if cli:
-        lines.append("## CLI surface")
-        lines.append("")
-        for entry in cli:
-            cmd = (entry.get("command") or "").strip()
-            args = (entry.get("args") or "").strip()
-            desc = _first_paragraph((entry.get("description") or "").strip())
-            head = f"`{cmd}`"
-            if args:
-                head += f" `{args}`"
-            lines.append(f"- {head} — {desc}")
-        lines.append("")
-
-    # Sections — for workflow skills, render only when explicitly
-    # populated (otherwise the workflow.md.j2 template handles
-    # the SKILL.md structure). For other types, always render.
-    sections = design.get("sections") or []
-    if sections or not is_workflow:
-        lines.append("## SKILL.md sections")
-        lines.append("")
-        if not sections:
-            if is_workflow:
-                lines.append(
-                    "_(empty — the workflow skill template "
-                    "supplies the standard sections)_")
-            else:
-                lines.append("_(none — design declared no sections)_")
-            lines.append("")
-        for i, s in enumerate(sections, start=1):
-            heading = (s.get("heading") or "").strip()
-            outline = _first_paragraph((s.get("outline") or "").strip())
-            lines.append(f"{i}. **{heading}** — {outline}")
-        if sections:
-            lines.append("")
-
-    # Tasks — one compact entry per task for every skill type,
-    # rendered as a wrapping bullet list (not a table) for the same
-    # mdformat reason as the CLI surface above. Consecutive tasks
-    # sharing a `ref` (instances of one task folder) collapse into
-    # a single entry so a 32-way fan-out reads as one line.
+    out = _header(fm, design)
     tasks = design.get("tasks") or []
     if tasks:
-        heading = "## Tasks" if is_workflow else "## Tasks (loom DAG)"
-        lines.append(heading)
-        lines.append("")
-        for group in _group_by_ref(tasks):
-            first = group[0]
-            head = f"`{(first.get('id') or '').strip()}`"
-            if len(group) > 1:
-                last = (group[-1].get("id") or "").strip()
-                ref = (first.get("ref") or "").strip()
-                head += f"..`{last}` (x{len(group)}, ref `{ref}`)"
-            kind = (first.get("kind") or "").strip()
-            graph = (first.get("graph") or "").strip()
-            if graph:
-                kind += f" `{graph}`"
-            deps = ", ".join(d for d in (first.get("depends_on") or [])
-                             if d)
-            deps_part = f" · deps: {deps}" if deps else ""
-            desc = _first_paragraph(
-                (first.get("description") or "").strip())
-            lines.append(f"- {head} ({kind}){deps_part} — {desc}")
-        lines.append("")
+        out += _section("FLOW", _flow_stages(tasks))
+    else:
+        out += _section("HOW IT WORKS", _flow_chain(design.get("flow")))
+    out += _section("COMMANDS", _commands(design.get("cli_surface")))
+    out += _section("BEHAVIOUR", [
+        line for b in design.get("behaviour") or []
+        for line in textwrap.wrap(b, WIDTH, initial_indent="  • ",
+                                  subsequent_indent="    ")])
+    out += _section("FILES", _files(fm, design))
+    out += _section("DECISIONS", _two_columns(
+        [(d.get("choice", ""), d.get("because", ""))
+         for d in design.get("decisions") or []]))
+    out += ["", "─" * WIDTH,
+            "details: the design YAML next to this card (section and file "
+            "outlines)", ""]
+    return "\n".join(out)
 
-    # Per-file overview: path + 1-line purpose only.
-    lines.append("## Files (purpose)")
-    lines.append("")
-    if not files:
-        lines.append("_(SKILL.md only)_")
-        lines.append("")
-    for f in files:
+
+def _header(fm: dict, design: dict) -> list[str]:
+    name = fm.get("name", "<unnamed>")
+    kind = fm.get("type", "<no-type>")
+    count = f"{len(design.get('files') or []) + 1} files"
+    purpose, _, use = (fm.get("description") or "").partition("Use when")
+    out = [f"{name}  ·  {kind}".ljust(WIDTH - len(count)) + count,
+           "─" * WIDTH]
+    out += textwrap.wrap(purpose.strip(), WIDTH)
+    triggers = re.findall(r'"([^"]+)"', use)
+    if triggers:
+        out += textwrap.wrap("triggers: " + " · ".join(triggers), WIDTH,
+                             subsequent_indent="          ")
+    return out
+
+
+def _section(title: str, body: list[str]) -> list[str]:
+    return ["", title, *body] if body else []
+
+
+def _flow_chain(edges) -> list[str]:
+    """`from`, then one `│ label` / `▼ to` pair per hop."""
+    if not edges:
+        return []
+    out = [f"  {edges[0].get('from', '')}"]
+    for e in edges:
+        out += [f"    │ {e.get('label', '')}", f"    ▼ {e.get('to', '')}"]
+    return out
+
+
+def _commands(cli) -> list[str]:
+    if not cli:
+        return []
+    w = max(len(c.get("command", "")) for c in cli)
+    rows = [(f"{c.get('command', ''):<{w}}  {c.get('args', '')}".rstrip(),
+             c.get("description", "")) for c in cli]
+    return _two_columns(rows)
+
+
+def _two_columns(rows: list[tuple[str, str]]) -> list[str]:
+    """Left column padded to its widest cell; the right one wraps under
+    itself."""
+    if not rows:
+        return []
+    w = max(len(a) for a, _ in rows)
+    out = []
+    for a, b in rows:
+        parts = textwrap.wrap(b, WIDTH - w - 4) or [""]
+        out.append(f"  {a:<{w}}  {parts[0]}".rstrip())
+        out += [f"  {'':<{w}}  {p}" for p in parts[1:]]
+    return out
+
+
+def _depths(tasks: list[dict]) -> dict[str, int]:
+    """Longest dependency path to each task; entry tasks are 0."""
+    deps = {t["id"]: [d for d in t.get("depends_on") or []] for t in tasks}
+    memo: dict[str, int] = {}
+
+    def depth(tid: str, trail: frozenset) -> int:
+        if tid not in memo:
+            memo[tid] = 1 + max((depth(d, trail | {tid}) for d in deps[tid]
+                                 if d in deps and d not in trail),
+                                default=-1)
+        return memo[tid]
+
+    for t in tasks:
+        depth(t["id"], frozenset())
+    return memo
+
+
+def _flow_stages(tasks: list[dict]) -> list[str]:
+    """One line per task, top-down by dependency depth. Tasks of one
+    stage group with ┌├└; a rail marks each loop from header to latch;
+    fan-outs sharing a `ref` collapse to `<ref> ×N`."""
+    depth = _depths(tasks)
+    headers = {t["latch"]["header"]: t["latch"] for t in tasks
+               if t.get("latch")}
+    latches = {t["id"] for t in tasks if t.get("latch")}
+    stages: dict[int, list[dict]] = {}
+    for t in tasks:
+        stages.setdefault(depth[t["id"]], []).append(t)
+    out, inside = [], False
+    for n in sorted(stages):
+        cells = []
+        for group in _group_by_ref(stages[n]):
+            t = group[0]
+            name = (f"{t['ref']} ×{len(group)}" if len(group) > 1
+                    else t["id"]) + ("?" if t.get("when") else "")
+            cells.append((t, name))
+        for i, (t, name) in enumerate(cells):
+            tree = " " if len(cells) == 1 else (
+                "┌" if i == 0 else "└" if i == len(cells) - 1 else "├")
+            note = ""
+            if t["id"] in headers:
+                rail, inside = "┐", True
+                note = f"   ↻ ≤{headers[t['id']].get('fuel', '?')}×"
+            elif t["id"] in latches:
+                rail, inside = "┘", False
+            else:
+                rail = "│" if inside else " "
+            glyph = _GLYPH.get(t.get("kind", ""), "·")
+            out.append(f"  {tree} {glyph} {name:<{_TASK_COL}} {rail} "
+                       f"{t.get('label', '')}{note}".rstrip())
+    gates = [t["id"] for t in tasks if t.get("kind") == "human"]
+    out.append("")
+    if gates:
+        out += textwrap.wrap(f"you are asked {len(gates)}×: "
+                             + ", ".join(gates), WIDTH,
+                             initial_indent="  ", subsequent_indent="    ")
+    out.append(f"  {_LEGEND}")
+    return out
+
+
+def _files(fm: dict, design: dict) -> list[str]:
+    """SKILL.md plus every non-task file; task folders collapse to one
+    row per loom root (the FLOW section names the tasks)."""
+    sections = [s.get("heading", "") for s in design.get("sections") or []
+                if s.get("heading") != fm.get("name")]
+    rows = [("SKILL.md", " · ".join(sections) if sections
+             else "template sections")]
+    folders: dict[str, set] = {}
+    for f in design.get("files") or []:
         path = (f.get("path") or "").strip()
-        purpose = _first_paragraph((f.get("purpose") or "").strip())
-        lines.append(f"- `{path}` — {purpose}")
-    if files:
-        lines.append("")
-
-    # Rationale.
-    rationale = (design.get("rationale") or "").strip()
-    if rationale:
-        lines.append("## Rationale")
-        lines.append("")
-        lines.append(rationale)
-        lines.append("")
-
-    # Pointer to the canonical YAML for anyone wanting per-file
-    # content_outline detail (used by materialize).
-    lines.append("---")
-    lines.append("")
-    lines.append(
-        "Detailed per-file `content_outline` lives in the raw "
-        "design YAML alongside this file (used by materialize).")
-    lines.append("")
-
-    return "\n".join(lines)
+        m = _TASK_FOLDER.match(path)
+        if m:
+            folders.setdefault(m.group(1), set()).add(path.split("/")[1])
+            continue
+        rows.append((path, (f.get("purpose") or "").strip()))
+    rows += [(f"{root}/<task>/", f"{len(names)} task folders")
+             for root, names in sorted(folders.items())]
+    return _two_columns(rows)
 
 
 def _group_by_ref(tasks: list[dict]) -> list[list[dict]]:
@@ -183,71 +194,3 @@ def _group_by_ref(tasks: list[dict]) -> list[list[dict]]:
         else:
             groups.append([t])
     return groups
-
-
-def _first_paragraph(text: str) -> str:
-    """Collapse a multi-line outline to a single scannable
-    line: take the first paragraph (up to the first blank
-    line) and join its lines with single spaces."""
-    if not text:
-        return ""
-    para = text.split("\n\n", 1)[0]
-    return " ".join(line.strip() for line in para.splitlines()
-                    if line.strip())
-
-
-def _render_tree(root_name: str, paths: list[str]) -> list[str]:
-    """Render `paths` as a UTF-8 box-drawing directory tree
-    rooted at `root_name`. Paths are slash-separated relative
-    to root. Directories are inferred from path components and
-    are listed before files at each level. SKILL.md is always
-    inserted at the root level so the tree shows the canonical
-    layout.
-    """
-    # Build a nested dict where directories map to dicts and
-    # files map to None (a leaf marker).
-    tree: dict = {"SKILL.md": None}
-    for p in paths:
-        parts = [seg for seg in p.split("/") if seg]
-        node = tree
-        for seg in parts[:-1]:
-            child = node.get(seg)
-            if not isinstance(child, dict):
-                # Either not present, or a same-named file
-                # collision (shouldn't happen with valid
-                # paths). Replace with a directory.
-                child = {}
-                node[seg] = child
-            node = child
-        if parts:
-            # Don't overwrite an existing directory of the same
-            # name with a file marker.
-            leaf_name = parts[-1]
-            if leaf_name not in node:
-                node[leaf_name] = None
-
-    lines: list[str] = [f"{root_name}/"]
-    _walk_tree(tree, prefix="", out=lines)
-    return lines
-
-
-def _walk_tree(node: dict, prefix: str, out: list[str]) -> None:
-    """Recursive helper for `_render_tree`. Emits one line per
-    entry with proper ├── / └── / │ box characters. Directories
-    sort before files at each level for a conventional view.
-    """
-    def is_dir(name: str) -> bool:
-        return isinstance(node[name], dict)
-
-    # Dirs first (alphabetical), then files (alphabetical).
-    keys = sorted(node.keys(), key=lambda k: (not is_dir(k), k))
-    for i, key in enumerate(keys):
-        last = i == len(keys) - 1
-        connector = "└── " if last else "├── "
-        suffix = "/" if is_dir(key) else ""
-        out.append(f"{prefix}{connector}{key}{suffix}")
-        if is_dir(key):
-            extension = "    " if last else "│   "
-            _walk_tree(node[key], prefix + extension, out)
-
-

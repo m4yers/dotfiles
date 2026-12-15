@@ -7,5 +7,8 @@ What `design-author` populates for a `tool` skill. Rules live in
 - `files` — `scripts/*` (shim plus helpers) and any reference files.
 - `cli_surface` — the main shim's subcommands, when it has any.
 - `tasks` — empty.
-- `rationale` — at most ~5 bullets: script layout, error handling,
-  alternatives rejected.
+- `cli_surface` — the commands the steps call, when a shim backs them.
+- `flow` — operator → steps → what they produce, at most 5 hops.
+- `behaviour` — inputs, outputs, failure handling.
+- `decisions` — at most 5: script layout, error handling, alternatives
+  rejected.

@@ -23,7 +23,10 @@ What `design-author` populates for a `workflow` skill. Rules live in
   and no `ref`, and it reads the child's `publish-output` fields.
 - `cli_surface` — subcommands of any packaged tool shim; empty when tool
   bodies are plain `tool.py`.
-- `rationale` — at most ~5 bullets: DAG shape, fan-out, subgraph reuse,
+- `tasks[].label` — each task's role in about 5 words; the card lists
+  tasks top-down with these labels.
+- `behaviour` — what the operator decides at each gate, loop exits.
+- `decisions` — at most 5: DAG shape, fan-out, subgraph reuse,
   determinism, alternatives rejected.
 
 Checklist:

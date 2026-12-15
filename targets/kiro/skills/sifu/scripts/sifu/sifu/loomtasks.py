@@ -57,7 +57,10 @@ def _write_md(cwd: Path, text: str) -> dict:
 
 
 def _design_render(inp: dict, cwd: Path) -> dict:
-    return _write_md(cwd, render_design._render(inp["design"]))
+    # Plain fixed-width card: mdformat would reflow its columns.
+    out = cwd / "design.txt"
+    out.write_text(render_design._render(inp["design"]), encoding="utf-8")
+    return {"report_path": str(out.resolve())}
 
 
 def _design_render_update(inp: dict, cwd: Path) -> dict:
