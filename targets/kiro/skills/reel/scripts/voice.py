@@ -47,7 +47,7 @@ from kokoro import KPipeline
 VOICE = "af_nova"  # operator's choice
 RATE = 24000  # Kokoro's fixed output sample rate
 # 0.9x Kokoro's default rate reads as deliberate without dragging.
-SPEED = 0.9
+SPEED = 1.0
 # Each sentence is voiced as its own chunk so a gap can follow it; Kokoro
 # alone runs sentences together.
 SENTENCE_SPLIT = r"(?<=[.!?;:])\s+"
