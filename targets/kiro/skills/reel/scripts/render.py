@@ -88,9 +88,11 @@ def diagram_body(visual: dict) -> str:
     if run.returncode != 0:
         sys.exit(f"render: dot failed: {run.stderr.strip()}")
     svg = run.stdout[run.stdout.index("<svg"):]
-    # Drop the fixed pt size so CSS scales the diagram to the slide box.
+    # Drop the fixed pt size so CSS scales the diagram to the slide box, and
+    # pin the scaled drawing to the top of that box, under the title.
     head, rest = svg.split(">", 1)
     head = " ".join(p for p in head.split(" ") if not p.startswith(("width=", "height=")))
+    head += ' preserveAspectRatio="xMidYMin meet"'
     return f'<div class="diagram">{head}>{rest}</div>'
 
 

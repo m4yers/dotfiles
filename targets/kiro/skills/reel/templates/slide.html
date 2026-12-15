@@ -8,8 +8,11 @@
 <style>
   html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
   body { background: #1e1e1e; color: #e6e6e6; font: 44px/1.5 "DejaVu Sans", sans-serif; }
-  main { padding: 200px 140px 0; }
-  h1 { margin: 0 0 44px; font-size: 64px; font-weight: 600; }
+  /* A full-height column, so a diagram gets exactly the space left under
+     the title, however many lines the title takes. */
+  main { box-sizing: border-box; height: 1080px; padding: 200px 140px 60px;
+         display: flex; flex-direction: column; }
+  h1 { flex: none; margin: 0 0 44px; font-size: 64px; font-weight: 600; }
   ul { margin: 0; padding-left: 1.1em; }
   li { margin: 0 0 18px; }
   .code { font: 34px/1.45 "DejaVu Sans Mono", monospace; }
@@ -18,8 +21,10 @@
   .ln { display: inline-block; width: 3.2em; color: #6e7681; }
   .hl { background: #264f78; outline: 2px solid #4fc1ff; }
   .dim { opacity: .35; }
-  .diagram { display: flex; justify-content: center; }
-  .diagram svg { max-width: 1640px; max-height: 760px; width: auto; height: auto; }
+  /* The svg fills the remaining box; its viewBox scales the drawing to fit
+     inside it, so a tall diagram shrinks instead of running off the slide. */
+  .diagram { flex: 1; min-height: 0; }
+  .diagram svg { display: block; width: 100%; height: 100%; }
   $pygments_css
 </style>
 </head>

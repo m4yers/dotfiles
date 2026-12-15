@@ -64,6 +64,7 @@ PRONUNCIATIONS = {
     "VARCHAR": "vˈɑɹ ʧˈɑɹ",
     "VARBYTE": "vˈɑɹ bˈIt",
     "RAFF": "ɹˈæf",
+    "JIT": "ʤˈɪt",
     "struct": "stɹˈʌkt",
     "structs": "stɹˈʌkts",
     "segfault": "sˈɛɡfˌɔlt",
