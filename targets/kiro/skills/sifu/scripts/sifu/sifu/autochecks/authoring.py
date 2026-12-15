@@ -89,6 +89,10 @@ def rule_1_2_skill_md_exists(skill_dir: Path) -> List[Finding]:
 
 # Directories pruned when walking a skill for io.yaml files.
 _WALK_SKIP = {".venv", "__pycache__", ".git", "node_modules"}
+# Top-level dirs holding docs, shapes and fill-in templates (AUT-1-3,
+# AUT-1-4, AUT-1-5), not the skill's own tasks: loomv2 ships its io.yaml
+# meta-schema in schemas/ and an example skill in references/.
+_NOT_TASK_DIRS = {"references", "schemas", "templates"}
 # `loom/` or `loom-<name>/` at the skill root (AUT-1-7).
 _LOOM_ROOT = re.compile(r"^loom(-.+)?$")
 
@@ -103,6 +107,8 @@ def rule_1_7_loom_task_roots(skill_dir: Path) -> List[Finding]:
     findings: List[Finding] = []
     for dirpath, dirnames, filenames in os.walk(skill_dir):
         dirnames[:] = sorted(d for d in dirnames if d not in _WALK_SKIP)
+        if Path(dirpath) == skill_dir:
+            dirnames[:] = [d for d in dirnames if d not in _NOT_TASK_DIRS]
         if "io.yaml" not in filenames:
             continue
         rel = (Path(dirpath) / "io.yaml").relative_to(skill_dir)

@@ -97,6 +97,9 @@ def test_aut_1_2_present(make_skill):
 @pytest.mark.parametrize("path", [
     "loom/task/io.yaml", "loom-audit/task/io.yaml",
     ".venv/lib/loom/task/x/io.yaml", "scripts/__pycache__/io.yaml",
+    # Shapes, docs and fill-in templates, not the skill's own tasks.
+    "schemas/io.yaml", "references/example/loom/task/io.yaml",
+    "templates/task/io.yaml",
 ])
 def test_aut_1_7_valid_or_skipped(make_skill, path):
     skill = make_skill({"SKILL.md": SKILL_MD, path: "inputs: {}\n"})

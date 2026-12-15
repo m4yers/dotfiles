@@ -17,8 +17,10 @@ when creating or updating skills.
 ## 1. Directory Structure
 
 1. (rule: AUT-1-1, severity: 90) Each skill MUST live under
-   `~/.kiro/skills/{category}/{skill-name}/`.
+   `~/.kiro/skills/{category}/{skill-name}/`. (check:
+   `autochecks/authoring.py:rule_1_1_skill_location`)
 2. (rule: AUT-1-2, severity: 90) `SKILL.md` MUST exist at the skill root.
+   (check: `autochecks/authoring.py:rule_1_2_skill_md_exists`)
 3. (rule: AUT-1-3, severity: 50) Reference docs SHOULD live in `references/`.
    `playbooks/*.md` are exempt, because a router skill loads them by path as
    step lists, not as reference docs. (check:
@@ -38,7 +40,8 @@ when creating or updating skills.
 7. (rule: AUT-1-7, severity: 90) Loomv2 task folders MUST live under a loom root
    at the skill root (`loom/`, plus `loom-<name>/` for subgraph roots), because
    loomv2 resolves `{% raw %}{% include %}{% endraw %}` from
-   `<task>/../../references/`.
+   `<task>/../../references/`. (check:
+   `autochecks/authoring.py:rule_1_7_loom_task_roots`)
 
 ```
 ~/.kiro/skills/
@@ -62,7 +65,8 @@ when creating or updating skills.
 ## 2. Categories
 
 1. (rule: AUT-2-1, severity: 70) Skills MUST be placed in one of four
-   categories: `home/`, `dev/`, `diagnostics/`, `util/`.
+   categories: `home/`, `dev/`, `diagnostics/`, `util/`. (check:
+   `autochecks/authoring.py:rule_2_1_category`)
 2. (rule: AUT-2-2, severity: 10) `home/` is for personal, work-independent
    Kiro-setup skills (sifu, loom, tiling, editor, retro).
 3. (rule: AUT-2-3, severity: 10) `dev/` is for build, test, and development
@@ -75,7 +79,7 @@ when creating or updating skills.
 ## 3. Frontmatter
 
 1. (rule: AUT-3-1, severity: 90) Frontmatter MUST include `name`, `type`, and
-   `description`.
+   `description`. (check: `autochecks/authoring.py:rule_3_1_required_fields`)
 
 2. (rule: AUT-3-2, severity: 90) `name` MUST be 1-64 chars using only lowercase
    letters, digits, and hyphens. (check:
@@ -97,7 +101,8 @@ when creating or updating skills.
    `autochecks/authoring.py:rule_3_5_description_person`)
 
 6. (rule: AUT-3-6, severity: 90) `name` and `description` MUST each stay on a
-   single line, regardless of length.
+   single line, regardless of length. (check:
+   `autochecks/_helpers.py:parse_frontmatter`)
 
 ```yaml
 ---

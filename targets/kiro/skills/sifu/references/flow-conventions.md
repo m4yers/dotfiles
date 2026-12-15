@@ -30,7 +30,8 @@ SKILL.md, executed by the agent, and adaptable while running. Supplements
 
 1. (rule: FLW-2-1, severity: 70) New flow SKILL.md files MUST be rendered from
    sifu's `templates/skill/flow.md.j2`. Section order: Parameters, Aliases,
-   Invariants, Workflow, Completion.
+   Invariants, Workflow, Completion. (check:
+   `autochecks/flow_conventions.py:rule_2_1_section_order`)
 2. (rule: FLW-2-2, severity: 80) `## Workflow` MUST hold `### Step N: <name>`
    headings, each opening with a one-line goal, then at most 5 sub-steps.
    (check: `autochecks/flow_conventions.py:rule_2_2_workflow_section`)
@@ -86,4 +87,5 @@ the human gates where an operator steers.
    validation, or resume bookkeeping in prose, because that is a `workflow` and
    belongs in loom.
 3. (rule: FLW-6-3, severity: 85) A flow MUST NOT contain API tables, because
-   that is an `interface`.
+   that is an `interface`. (check:
+   `autochecks/flow_conventions.py:rule_6_3_no_api_tables`)
