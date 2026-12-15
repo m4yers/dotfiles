@@ -51,7 +51,7 @@ it touches a `prompt.md.j2` or `message.md.j2`; otherwise skip them.
 
 ## Type-specific guidance
 
-{% include (input.type if input.type in ['interface', 'tool', 'workflow', 'reference', 'flow', 'principle'] else 'workflow') ~ '-conventions.md' %}
+{% include (input.type if input.type in ['interface', 'tool', 'workflow', 'reference', 'flow', 'principle', 'prompt'] else 'workflow') ~ '-conventions.md' %}
 
 ## Output
 

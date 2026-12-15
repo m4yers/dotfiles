@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import List, Tuple
 
-from sifu.autochecks._helpers import Finding, rule
+from sifu.autochecks._helpers import Finding, prose_lines, rule
 
 PREFIX = "principle-"
 # One sentence stating the rule, then the load trigger (PRN-2-2).
@@ -20,28 +20,6 @@ MAX_LINES = 25
 MAX_PARAGRAPHS = 2
 _RFC_KEYWORD_RE = re.compile(r"\b(MUST|SHOULD|SHALL|MAY|REQUIRED)\b")
 _NUMBERED_RE = re.compile(r"^\s*\d+[.)]\s")
-
-
-def _body(lines: List[str]) -> List[Tuple[int, str]]:
-    """``(line_no, text)`` for every line after the frontmatter."""
-    if not lines or lines[0].rstrip() != "---":
-        return list(enumerate(lines, start=1))
-    for i in range(1, len(lines)):
-        if lines[i].rstrip() == "---":
-            return [(n, t) for n, t in enumerate(lines, start=1) if n > i + 1]
-    return []
-
-
-def _prose(lines: List[str]) -> List[Tuple[int, str]]:
-    """Body lines outside fenced code blocks."""
-    out, in_code = [], False
-    for n, t in _body(lines):
-        if t.strip().startswith("```"):
-            in_code = not in_code
-            continue
-        if not in_code:
-            out.append((n, t))
-    return out
 
 
 @rule('PRN-2-1')
@@ -90,7 +68,7 @@ def rule_3_1_body_shape(lines: List[str]) -> List[Finding]:
 
     Rule: PRN-3-1
     """
-    prose = _prose(lines)
+    prose = prose_lines(lines)
     content = [(n, t) for n, t in prose if t.strip()]
     if not content or not content[0][1].startswith("# "):
         n = content[0][0] if content else 0
@@ -133,7 +111,7 @@ def rule_3_3_natural_language(lines: List[str]) -> List[Finding]:
     Rule: PRN-3-3
     """
     findings: List[Finding] = []
-    for n, t in _prose(lines):
+    for n, t in prose_lines(lines):
         m = _RFC_KEYWORD_RE.search(re.sub(r"`[^`]*`", "", t))
         if m:
             findings.append(
@@ -172,7 +150,7 @@ def rule_4_2_no_steps(lines: List[str]) -> List[Finding]:
     """
     return [("SKILL.md", n,
              "principle must not contain numbered steps")
-            for n, t in _prose(lines) if _NUMBERED_RE.match(t)]
+            for n, t in prose_lines(lines) if _NUMBERED_RE.match(t)]
 
 
 @rule('PRN-4-3')

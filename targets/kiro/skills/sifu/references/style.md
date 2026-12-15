@@ -27,9 +27,10 @@ effectiveness. Supplements `authoring.md`.
 
 04. (rule: STY-1-4, severity: 80) Constraints MUST use RFC 2119 keywords (MUST,
     SHOULD, MAY, MUST NOT) and negative constraints MUST carry a "because
-    \[reason\]" clause. Skills with `type: principle` are exempt in
-    SKILL.md, because they state one rule in natural language
-    (`principle-conventions.md`). (check:
+    \[reason\]" clause. Skills with `type: principle` or `type: prompt` are
+    exempt in SKILL.md, because they are written in natural language
+    (`principle-conventions.md`, `prompt-conventions.md`); a prompt may still
+    use the keywords. (check:
     `autochecks/authoring.py:rule_5_4_constraints_form`)
 
 05. (rule: STY-1-5, severity: 65) SQL queries MUST live in `references/`,

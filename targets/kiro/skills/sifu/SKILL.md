@@ -12,8 +12,8 @@ autochecks, then the rules of the conventions references the skill's topics
 select, judged in waves of 16 shards of at most 3 rules each and ranked by rule
 severity and finding confidence ([rule codes](references/rule-codes.md)). Skill
 types are `interface`, `tool`, `workflow` (loomv2, the default for multi-step
-work), `reference`, `flow` (prose steps that adapt), and `principle` (one rule
-other skills cite by name).
+work), `reference`, `flow` (prose steps that adapt), `principle` (one rule other
+skills cite by name), and `prompt` (a prose instruction the agent carries out).
 
 ## Parameters
 
@@ -154,8 +154,9 @@ Task DAGs per graph, with the legend ○ tool · ◆ agent · ▣ human · ↻ l
   workflows that adapt while running.
 - [Interface](references/interface-conventions.md),
   [tool](references/tool-conventions.md),
-  [reference](references/reference-conventions.md), and
-  [principle](references/principle-conventions.md) conventions.
+  [reference](references/reference-conventions.md),
+  [principle](references/principle-conventions.md), and
+  [prompt](references/prompt-conventions.md) conventions.
 - [Script conventions](references/script-conventions.md),
   [secure-LLM conventions](references/secure-llm-conventions.md),
   [model awareness](references/model-awareness.md).
@@ -165,7 +166,8 @@ Task DAGs per graph, with the legend ○ tool · ◆ agent · ▣ human · ↻ l
   [workflow](references/design-workflow.md),
   [reference](references/design-reference.md),
   [flow](references/design-flow.md),
-  [principle](references/design-principle.md).
+  [principle](references/design-principle.md),
+  [prompt](references/design-prompt.md).
 
 ## Completion
 

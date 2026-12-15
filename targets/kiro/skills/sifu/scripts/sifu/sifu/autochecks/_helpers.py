@@ -75,7 +75,7 @@ def to_finding(f) -> Finding:
 
 # Valid skill types per authoring.md §3.3.
 VALID_TYPES = {"interface", "tool", "workflow", "reference", "flow",
-               "principle"}
+               "principle", "prompt"}
 
 # Trigger keywords that should appear in `description` so the
 # router can match user intent — authoring.md §3.4.
@@ -184,6 +184,32 @@ def get_headings(
         if m:
             headings.append((i + 1, len(m.group(1)), m.group(2).strip()))
     return headings
+
+
+# ---------------------------------------------------------------------------
+# Body extraction (principle and prompt checks)
+# ---------------------------------------------------------------------------
+
+def body_lines(lines: List[str]) -> List[Tuple[int, str]]:
+    """``(line_no, text)`` for every line after the frontmatter."""
+    if not lines or lines[0].rstrip() != "---":
+        return list(enumerate(lines, start=1))
+    for i in range(1, len(lines)):
+        if lines[i].rstrip() == "---":
+            return [(n, t) for n, t in enumerate(lines, start=1) if n > i + 1]
+    return []
+
+
+def prose_lines(lines: List[str]) -> List[Tuple[int, str]]:
+    """Body lines outside fenced code blocks."""
+    out, in_code = [], False
+    for n, t in body_lines(lines):
+        if t.strip().startswith("```"):
+            in_code = not in_code
+            continue
+        if not in_code:
+            out.append((n, t))
+    return out
 
 
 # ---------------------------------------------------------------------------

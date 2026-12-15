@@ -30,6 +30,7 @@ properties:
         - reference
         - flow
         - principle
+        - prompt
       description:
         type: string
         maxLength: 1024

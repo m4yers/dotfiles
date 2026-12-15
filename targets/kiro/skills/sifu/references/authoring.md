@@ -86,7 +86,7 @@ when creating or updating skills.
    `autochecks/authoring.py:rule_3_2_name_format`)
 
 3. (rule: AUT-3-3, severity: 90) `type` MUST be one of `interface`, `tool`,
-   `workflow`, `reference`, `flow`, `principle`. (check:
+   `workflow`, `reference`, `flow`, `principle`, `prompt`. (check:
    `autochecks/authoring.py:rule_3_3_type_values`)
 
 4. (rule: AUT-3-4, severity: 80) `description` MUST be ≤200 chars: one short
@@ -135,6 +135,10 @@ description: What it does. Use when [trigger phrases].
    rule as an H1 plus one or two prose paragraphs, cited by name
    (`principle-<name>`) and loaded on demand, with no other sections or files;
    see `principle-conventions.md`.
+8. (rule: AUT-4-8, severity: 80) `prompt` skills MUST be one prose
+   instruction the agent carries out when the operator invokes it, as an H1
+   plus prose paragraphs with no steps, other sections, or files; see
+   `prompt-conventions.md`.
 
 | Type        | Examples                 |
 | ----------- | ------------------------ |
@@ -144,6 +148,7 @@ description: What it does. Use when [trigger phrases].
 | `flow`      | live-journal             |
 | `reference` | writing-cpp, obsidian    |
 | `principle` | principle-prove-it-works |
+| `prompt`    | (none yet)               |
 
 ## 5. See Also
 
@@ -157,4 +162,5 @@ description: What it does. Use when [trigger phrases].
 - `secure-llm-conventions.md` — security frame for external content.
 - `interface-conventions.md`, `tool-conventions.md`, `workflow-conventions.md`,
   `flow-conventions.md`, `reference-conventions.md`,
-  `principle-conventions.md` — per-type structure rules.
+  `principle-conventions.md`, `prompt-conventions.md` — per-type structure
+  rules.

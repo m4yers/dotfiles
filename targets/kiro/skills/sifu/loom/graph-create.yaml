@@ -13,7 +13,7 @@ tasks:
   version: 1
 - id: gather-create
   kind: human
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   input:
@@ -46,7 +46,7 @@ tasks:
     description: ${task:gather-create:description}
 - id: design-author
   kind: agent
-  version: 3
+  version: 4
   depends_on_all:
   - ingest-input
   - gather-create

@@ -4,19 +4,21 @@
 **Applies:** always
 
 Terminal states every skill reports. Supplements `authoring.md`. Skills with
-`type: principle` are exempt from every rule here, because a principle has no
-run and no terminal state (`PRN-4-4`).
+`type: principle` or `type: prompt` are exempt from every rule here, because a
+principle has no run and a prompt's result is the agent's reply (`PRN-4-4`,
+`PMT-4-4`).
 
 ## 1. Completion Status
 
 1. (rule: CMP-1-1, severity: 80) Every skill MUST end with a `## Completion`
-   section defining terminal states. Skills with `type: principle` are exempt,
-   because a principle has no run and no terminal state (`PRN-4-4`). (check:
+   section defining terminal states. Skills with `type: principle` or `type:
+   prompt` are exempt, because neither has a terminal state to report
+   (`PRN-4-4`, `PMT-4-4`). (check:
    `autochecks/authoring.py:rule_6_1_completion_section`)
 
 2. (rule: CMP-1-2, severity: 80) The section MUST use exactly four statuses:
    `DONE`, `DONE_WITH_CONCERNS`, `BLOCKED`, `NEEDS_CONTEXT`. Skills with `type:
-   principle` are exempt, as for `CMP-1-1`. (check:
+   principle` or `type: prompt` are exempt, as for `CMP-1-1`. (check:
    `autochecks/authoring.py:rule_6_2_completion_statuses`)
 
 3. (rule: CMP-1-3, severity: 80) `DONE_WITH_CONCERNS` MUST be used only for

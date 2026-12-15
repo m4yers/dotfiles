@@ -36,6 +36,7 @@ in `audit-checks`, and judged three at a time by `audit-shard`.
 | `reference-conventions.md`   | REF  | type:reference, references  |
 | `flow-conventions.md`        | FLW  | type:flow                   |
 | `principle-conventions.md`   | PRN  | type:principle              |
+| `prompt-conventions.md`      | PMT  | type:prompt                 |
 | `rule-codes.md`              | RUL  | rule-refs                   |
 
 `design-*.md` and `plan-topology.md` hold no rules and carry no code.
@@ -86,8 +87,8 @@ emits them with the rule's severity and confidence 100.
 ## 4. Topics
 
 `audit-topics` probes the skill directory and emits every matching topic:
-`always`; `type:<interface|tool|workflow|reference|flow|principle>` from
-the frontmatter; `scripts` (`scripts/` exists); `python` (`*.py`); `bash`
+`always`; `type:<interface|tool|workflow|reference|flow|principle|prompt>`
+from the frontmatter; `scripts` (`scripts/` exists); `python` (`*.py`); `bash`
 (`*.sh`); `loom` (any `loom*/` directory); `prompts` (`*.md.j2` under
 `loom*/`); `templates`; `schemas`; `references`; `subagents` (SKILL.md
 mentions `subagent` or `sub-agent`); `rule-refs` (a reference declares
