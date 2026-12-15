@@ -608,3 +608,88 @@ def test_cli_init_set_coerces_scalars(
         (workdir / "tasks" / "01-greet" / "input.yaml").read_text()
     )
     assert doc == {"name": "Alice", "count": 3, "enabled": True}
+
+
+# --- concurrent shell tools in one batch -------------------------------------
+
+
+def _sibling_tools_root(tmp_path: Path, left_body: str) -> Path:
+    """seed (python) -> left, right (tool.sh, one batch) -> ask (agent).
+
+    ``right`` drops a marker and waits for ``left``'s marker; ``left`` runs
+    ``left_body``. Run one at a time, whichever tool goes first waits for a
+    marker that never comes and fails.
+    """
+    root = tmp_path / "loom"
+    markers = tmp_path / "markers"
+    markers.mkdir()
+    wait = (f'touch "{markers}/$SELF"\n'
+            f'for _ in $(seq 100); do [ -e "{markers}/$PEER" ] && break; sleep 0.05; done\n'
+            f'[ -e "{markers}/$PEER" ] || exit 1\n'
+            'echo "saw: $PEER" > "$2"\n')
+    bodies = {"left": left_body.replace("$WAIT", "SELF=left PEER=right\n" + wait),
+              "right": "SELF=right PEER=left\n" + wait}
+    for name, body in bodies.items():
+        folder = root / name
+        folder.mkdir(parents=True)
+        (folder / "io.yaml").write_text(yaml.safe_dump({
+            "version": 1,
+            "input": {"type": "object", "additionalProperties": False},
+            "output": {"type": "object", "additionalProperties": False,
+                       "properties": {"saw": {"type": "string"}}, "required": ["saw"]},
+        }))
+        sh = folder / "tool.sh"
+        sh.write_text("#!/usr/bin/env bash\n" + body)
+        sh.chmod(0o755)
+    seed = root / "seed"
+    seed.mkdir()
+    (seed / "io.yaml").write_text(yaml.safe_dump({
+        "version": 1,
+        "input": {"type": "object", "additionalProperties": False},
+        "output": {"type": "object", "additionalProperties": False,
+                   "properties": {"saw": {"type": "string"}}, "required": ["saw"]},
+    }))
+    (seed / "tool.sh").write_text("#!/usr/bin/env bash\necho 'saw: none' > \"$2\"\n")
+    (seed / "tool.sh").chmod(0o755)
+    ask = root / "ask"
+    ask.mkdir()
+    (ask / "io.yaml").write_text(yaml.safe_dump({
+        "version": 1,
+        "input": {"type": "object", "additionalProperties": False},
+        "output": {"type": "object", "additionalProperties": False,
+                   "properties": {"answer": {"type": "string"}}, "required": ["answer"]},
+    }))
+    (ask / "prompt.md.j2").write_text("Answer: {{ input }}\n")
+    (root / "graph.yaml").write_text(yaml.safe_dump({"tasks": [
+        {"id": "seed", "kind": "tool", "version": 1},
+        {"id": "left", "kind": "tool", "version": 1, "depends_on_all": ["seed"]},
+        {"id": "right", "kind": "tool", "version": 1, "depends_on_all": ["seed"]},
+        {"id": "ask", "kind": "agent", "version": 1, "depends_on_all": ["left", "right"]},
+    ]}))
+    return root
+
+
+def test_next_runs_shell_tools_of_a_batch_concurrently(tmp_path: Path, capsys):
+    root = _sibling_tools_root(tmp_path, "$WAIT")
+    workdir = tmp_path / "run"
+    _run(capsys, "runtime", "init", str(workdir), "--loom-root", str(root))
+
+    rc, out, _ = _run(capsys, "runtime", "next", str(workdir))
+
+    assert rc == 0
+    assert [e["id"] for e in _parse_next(out)["ready"]] == ["ask"]
+    left, right = (yaml.safe_load((workdir / "tasks" / f"0{n}-{t}" / "output.yaml").read_text())
+                   for n, t in ((2, "left"), (3, "right")))
+    assert (left, right) == ({"saw": "right"}, {"saw": "left"})
+
+
+def test_next_raises_the_failing_shell_tool_of_a_batch(tmp_path: Path, capsys):
+    root = _sibling_tools_root(tmp_path, "exit 3\n")
+    workdir = tmp_path / "run"
+    _run(capsys, "runtime", "init", str(workdir), "--loom-root", str(root))
+    from loom.errors import ToolTaskError
+
+    with pytest.raises(ToolTaskError) as exc:
+        main(["runtime", "next", str(workdir)])
+
+    assert exc.value.task_id == "left"

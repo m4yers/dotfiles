@@ -151,8 +151,8 @@ def test_when_false_with_skip_output_completes_done(tmp_path):
             break
         for t in list(batch.tasks):
             # tool tasks: dispatch via cli helper
-            from loom.cli_run import _run_tool
-            _run_tool(runtime, wd, t["id"])
+            from loom.cli_run import _run_tools
+            _run_tools(runtime, wd, [t["id"]])
 
     statuses = {t.id: t.status for t in runtime.plan.tasks}
     assert statuses == {"plan": "done", "slot": "done", "join": "done"}
@@ -175,10 +175,10 @@ def test_when_true_surfaces_agent_normally(tmp_path):
     (wd / "tasks" / "01-plan").mkdir(parents=True, exist_ok=True)
     (wd / "tasks" / "01-plan" / "input.yaml").write_text("n: '1'\n")
 
-    from loom.cli_run import _run_tool
+    from loom.cli_run import _run_tools
     batch = runtime.next()
     assert [t["id"] for t in batch.tasks] == ["plan"]
-    _run_tool(runtime, wd, "plan")
+    _run_tools(runtime, wd, ["plan"])
     batch = runtime.next()
     assert [t["id"] for t in batch.tasks] == ["slot"]   # surfaced, not defaulted
 

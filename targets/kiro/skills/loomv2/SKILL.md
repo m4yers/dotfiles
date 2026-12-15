@@ -25,8 +25,8 @@ addressed by its own `id`, sharing only the folder's `io.yaml` and body file
 `runtime next` are independent by DAG construction and MUST be dispatched in
 parallel — host skills MUST NOT serialize them, because serial dispatch drops
 the DAG's concurrency guarantee and inflates end-to-end latency for no gain.
-Tool tasks never appear in `ready` (loom runs them internally); human gates
-surface one message at a time.
+Tool tasks never appear in `ready`: loom runs them internally, the `tool.sh`
+tasks of one batch concurrently. Human gates surface one message at a time.
 
 ## Invocation
 

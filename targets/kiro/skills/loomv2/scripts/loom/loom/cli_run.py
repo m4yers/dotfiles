@@ -15,12 +15,14 @@ input) and aborts the run.
 from __future__ import annotations
 
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import yaml
 
 from loom._lifecycle import init as _init, resume as _resume
+from loom.discovery import resolve_tool_entry
 from loom.engine.algorithm import failed_task_ids
 from loom.engine.mapping import resolve_task_input
 from loom.engine.models import Task
@@ -176,8 +178,7 @@ def cmd_next(workdir: Path) -> int:
         surface_batch = [t for t in action.tasks if t["kind"] != "tool"]
         if tool_batch:
             runtime.commit_running([t["id"] for t in tool_batch])
-            for t in tool_batch:
-                _run_tool(runtime, workdir, t["id"])
+            _run_tools(runtime, workdir, [t["id"] for t in tool_batch])
             if not surface_batch:
                 continue  # tools may unblock more; re-check.
         runtime.commit_running([t["id"] for t in surface_batch])
@@ -342,13 +343,41 @@ def write_output_yaml_like(path: Path, doc: dict) -> None:
     atomic_write(path, yaml.safe_dump(doc, sort_keys=False))
 
 
-def _run_tool(runtime, workdir: Path, task_id: str) -> None:
-    """Run one tool task under the CLI: dispatch, then complete."""
-    task = _get_task(runtime, task_id)
-    folder = _dispatch_folder(runtime, workdir, task_id)
-    _materialise_input(runtime, workdir, task_id, folder)
-    dispatch_tool(task, folder, source_folder=_source_folder(runtime, task))
-    runtime.complete(task_id)
+def _run_tools(runtime, workdir: Path, task_ids: list[str]) -> None:
+    """Run a batch of independent tool tasks, then complete them in order.
+
+    Shell tools run concurrently: each is a subprocess that writes only its
+    own task folder. Python tools run one at a time on this thread, because
+    dispatch swaps the process-wide ``sys.stderr`` and
+    ``sys.modules["io_types"]``. Plan state is written only from this
+    thread. As in a serial run, tasks before the first failure (in batch
+    order) are completed and that failure is raised; the rest stay running.
+    """
+    jobs = []
+    for task_id in task_ids:
+        task = _get_task(runtime, task_id)
+        folder = _dispatch_folder(runtime, workdir, task_id)
+        _materialise_input(runtime, workdir, task_id, folder)
+        jobs.append((task, folder, _source_folder(runtime, task)))
+    errors: dict[str, Exception] = {}
+
+    def run(task: Task, folder: Path, source: Path) -> None:
+        try:
+            dispatch_tool(task, folder, source_folder=source)
+        except Exception as exc:  # noqa: BLE001 — re-raised in batch order below
+            errors[task.id] = exc
+
+    shell = [job for job in jobs if resolve_tool_entry(job[2]) == "shell"]
+    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+        for job in shell:
+            pool.submit(run, *job)
+        for job in jobs:
+            if job not in shell:
+                run(*job)
+    for task, _, _ in jobs:
+        if task.id in errors:
+            raise errors[task.id]
+        runtime.complete(task.id)
 
 
 def _ready_entry(runtime, workdir: Path, t: dict[str, Any]) -> dict[str, Any]:
