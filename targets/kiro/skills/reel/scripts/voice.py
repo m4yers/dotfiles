@@ -35,6 +35,7 @@ Kokoro's espeak-ng fallback cannot load here (no espeakng-loader build
 loads on glibc 2.26: they need GLIBC_2.29, GLIBCXX_3.4.29, or libpcaudio),
 so Kokoro skips out-of-dictionary words silently; unspoken reports them.
 """
+import re
 import sys
 from pathlib import Path
 
@@ -45,15 +46,38 @@ from kokoro import KPipeline
 
 VOICE = "af_nova"  # operator's choice
 RATE = 24000  # Kokoro's fixed output sample rate
-# 0.25 s between beats reads as a breath; 0.8 s after the last beat lets
-# the final frame land before the video ends.
-PAUSE_S, TAIL_S = 0.25, 0.8
+# 0.9x Kokoro's default rate reads as deliberate without dragging.
+SPEED = 0.9
+# Each sentence is voiced as its own chunk so a gap can follow it; Kokoro
+# alone runs sentences together.
+SENTENCE_SPLIT = r"(?<=[.!?;:])\s+"
+# 0.35 s after a sentence reads as a full stop; 0.6 s between beats lets the
+# new slide register; 0.8 s after the last beat lets the final frame land
+# before the video ends.
+SENTENCE_GAP_S, PAUSE_S, TAIL_S = 0.35, 0.6, 0.8
+# Terms Kokoro mispronounces, mapped to Misaki phonemes. Kokoro spells
+# all-caps words letter by letter and skips "var", so a respelling cannot
+# fix these; the inline [word](/phonemes/) form keeps the written word as the
+# token, so subtitles still show it.
+PRONUNCIATIONS = {
+    "VARCHAR": "vˈɑɹ ʧˈɑɹ",
+    "VARBYTE": "vˈɑɹ bˈIt",
+}
+PRONOUNCE_RE = re.compile(r"\b(" + "|".join(PRONUNCIATIONS) + r")\b")
+
+
+def pronounce(text: str) -> str:
+    return PRONOUNCE_RE.sub(lambda m: f"[{m[1]}](/{PRONUNCIATIONS[m[1]]}/)", text)
 
 
 def speak(pipe: KPipeline, text: str) -> tuple[np.ndarray, list[dict], list[str]]:
     chunks, words, unspoken, offset = [], [], [], 0.0
-    for result in pipe(text, voice=VOICE):
+    for result in pipe(pronounce(text), voice=VOICE, speed=SPEED, split_pattern=SENTENCE_SPLIT):
         audio = result.audio.numpy()
+        if chunks:
+            gap = np.zeros(int(SENTENCE_GAP_S * RATE), dtype=audio.dtype)
+            chunks.append(gap)
+            offset += len(gap) / RATE
         end = len(audio) / RATE
         toks = result.tokens or []
         for i, tok in enumerate(toks):

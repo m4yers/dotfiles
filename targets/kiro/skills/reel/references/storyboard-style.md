@@ -39,5 +39,7 @@ they are said:
 | `concat`   | `con cat`        |
 
 All-caps acronyms (`PADB`, `XID`) are spelled letter by letter and need no
-change. The subtitles show the narration as written, and the slide carries the
+change. All-caps terms said as words (`VARCHAR` as "var char") are fixed by
+`PRONUNCIATIONS` in `scripts/voice.py`; write them as is and add new ones
+there. The subtitles show the narration as written, and the slide carries the
 real spelling.
