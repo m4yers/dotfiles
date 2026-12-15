@@ -11,7 +11,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-import mdformat
 import yaml
 
 from sifu.autochecks.checks import lint_to_findings
@@ -47,26 +46,21 @@ def _check_overlaps(inp: dict, _cwd: Path) -> dict:
     return check_overlaps.run(inp["name"], inp["description"])
 
 
-def _write_md(cwd: Path, text: str) -> dict:
-    out = cwd / "design.md"
-    # wrap 80 — authoring §5.7 prose ceiling, so the gate shows the
-    # design at the same width the skill files use.
-    out.write_text(mdformat.text(text, options={"wrap": 80}),
-                   encoding="utf-8")
+def _write_card(cwd: Path, text: str) -> dict:
+    # Plain fixed-width card: mdformat would reflow its columns.
+    out = cwd / "design.txt"
+    out.write_text(text, encoding="utf-8")
     return {"report_path": str(out.resolve())}
 
 
 def _design_render(inp: dict, cwd: Path) -> dict:
-    # Plain fixed-width card: mdformat would reflow its columns.
-    out = cwd / "design.txt"
-    out.write_text(render_design._render(inp["design"]), encoding="utf-8")
-    return {"report_path": str(out.resolve())}
+    return _write_card(cwd, render_design._render(inp["design"]))
 
 
 def _design_render_update(inp: dict, cwd: Path) -> dict:
     skill = {"name": inp["name"], "category": inp["category"],
              "type": inp["type"], "skill_dir": inp["skill_dir"]}
-    return _write_md(cwd, render_design_update._render(
+    return _write_card(cwd, render_design_update._render(
         inp["plan"], str(cwd / "input.yaml"), skill, inp["description"]))
 
 

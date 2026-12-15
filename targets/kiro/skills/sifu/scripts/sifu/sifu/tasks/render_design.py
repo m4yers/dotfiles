@@ -88,17 +88,18 @@ def _commands(cli) -> list[str]:
     return _two_columns(rows)
 
 
-def _two_columns(rows: list[tuple[str, str]]) -> list[str]:
+def _two_columns(rows: list[tuple[str, str]], indent: int = 2) -> list[str]:
     """Left column padded to its widest cell; the right one wraps under
     itself."""
     if not rows:
         return []
     w = max(len(a) for a, _ in rows)
+    pad = " " * indent
     out = []
     for a, b in rows:
-        parts = textwrap.wrap(b, WIDTH - w - 4) or [""]
-        out.append(f"  {a:<{w}}  {parts[0]}".rstrip())
-        out += [f"  {'':<{w}}  {p}" for p in parts[1:]]
+        parts = textwrap.wrap(b, WIDTH - indent - w - 2) or [""]
+        out.append(f"{pad}{a:<{w}}  {parts[0]}".rstrip())
+        out += [f"{pad}{'':<{w}}  {p}" for p in parts[1:]]
     return out
 
 
