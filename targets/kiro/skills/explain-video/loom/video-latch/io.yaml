@@ -1,0 +1,21 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties: &fields
+    video_path: {type: string}
+    check:
+      $ref: ../../schemas/check.yaml
+    verdict:
+      type: string
+      enum: [pass, revise]
+    notes:
+      $ref: ../../schemas/notes.yaml
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
+  required: &required [video_path, check, verdict, notes, storyboard]
+output:
+  type: object
+  additionalProperties: false
+  properties: *fields
+  required: *required

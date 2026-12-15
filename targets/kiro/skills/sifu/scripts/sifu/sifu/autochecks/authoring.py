@@ -9,6 +9,7 @@ Each function checks one numbered rule. Function name is
 
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import List, Tuple
@@ -16,6 +17,7 @@ from typing import List, Tuple
 from sifu.autochecks._helpers import (
     ALIAS_PATTERN, Finding, MIN_PROSE_FILL, TRIGGER_PATTERNS, VALID_TYPES, is_prose, rule,
 )
+from sifu.utils import SKILLS_ROOT
 
 # 200 chars: one purpose clause plus one `Use when` clause; every
 # description loads into each session's catalog.
@@ -40,6 +42,76 @@ def rule_1_6_scripts_directory(skill_dir: Path) -> List[Finding]:
                 (f.name, 0,
                  f"script '{f.name}' is in skill root — move to scripts/")
             )
+    return findings
+
+
+def _installed_paths(skill_dir: Path) -> List[Path]:
+    """Logical install paths of ``skill_dir`` under ``SKILLS_ROOT``.
+
+    An unresolved absolute path under the root is its own logical
+    path. Otherwise every installed skill whose realpath equals
+    ``skill_dir``'s is one (dotfiles sources are symlinked in).
+    """
+    # Lazy: find_skill imports this package's helpers.
+    from sifu.tasks import find_skill
+
+    here = Path(os.path.abspath(skill_dir))
+    if here != SKILLS_ROOT and here.is_relative_to(SKILLS_ROOT):
+        return [here]
+    real = os.path.realpath(skill_dir)
+    return [Path(s["path"]) for s in find_skill._scan_landscape()["skills"]
+            if os.path.realpath(s["path"]) == real]
+
+
+@rule('AUT-1-1')
+def rule_1_1_skill_location(skill_dir: Path) -> List[Finding]:
+    """Each skill MUST live under ``~/.kiro/skills/{category}/{skill-name}/``.
+
+    Rule: AUT-1-1
+    """
+    if _installed_paths(skill_dir):
+        return []
+    return [("SKILL.md", 0,
+             f"skill is not installed under {SKILLS_ROOT} — move it to "
+             f"{SKILLS_ROOT}/<category>/<name>/ or symlink it in")]
+
+
+@rule('AUT-1-2')
+def rule_1_2_skill_md_exists(skill_dir: Path) -> List[Finding]:
+    """``SKILL.md`` MUST exist at the skill root.
+
+    Rule: AUT-1-2
+    """
+    if (skill_dir / "SKILL.md").is_file():
+        return []
+    return [("SKILL.md", 0, "SKILL.md not found — add it at the skill root")]
+
+
+# Directories pruned when walking a skill for io.yaml files.
+_WALK_SKIP = {".venv", "__pycache__", ".git", "node_modules"}
+# `loom/` or `loom-<name>/` at the skill root (AUT-1-7).
+_LOOM_ROOT = re.compile(r"^loom(-.+)?$")
+
+
+@rule('AUT-1-7')
+def rule_1_7_loom_task_roots(skill_dir: Path) -> List[Finding]:
+    """Loomv2 task folders MUST live under a loom root at the skill root
+    (``loom/``, plus ``loom-<name>/`` for subgraph roots).
+
+    Rule: AUT-1-7
+    """
+    findings: List[Finding] = []
+    for dirpath, dirnames, filenames in os.walk(skill_dir):
+        dirnames[:] = sorted(d for d in dirnames if d not in _WALK_SKIP)
+        if "io.yaml" not in filenames:
+            continue
+        rel = (Path(dirpath) / "io.yaml").relative_to(skill_dir)
+        if len(rel.parts) == 3 and _LOOM_ROOT.match(rel.parts[0]):
+            continue
+        findings.append(
+            (str(rel), 0,
+             "loom task folder is not at <skill>/loom/<task>/ or "
+             "<skill>/loom-<name>/<task>/ — move it there"))
     return findings
 
 
@@ -112,8 +184,57 @@ def rule_5_17_no_dependencies_section(
 
 
 # ---------------------------------------------------------------------------
+# §2 Categories
+# ---------------------------------------------------------------------------
+
+# authoring.md §2.1; the category is the directory directly above the
+# skill (`home/<name>`, `aws/<category>/<name>`).
+CATEGORIES = ("home", "dev", "diagnostics", "util")
+
+
+@rule('AUT-2-1')
+def rule_2_1_category(skill_dir: Path) -> List[Finding]:
+    """Skills MUST be placed in one of four categories: ``home/``,
+    ``dev/``, ``diagnostics/``, ``util/``.
+
+    Rule: AUT-2-1
+    """
+    paths = _installed_paths(skill_dir)
+    # Not installed at all is AUT-1-1.
+    if not paths or any(p.parent.name in CATEGORIES for p in paths):
+        return []
+    where = ", ".join(str(p.parent.relative_to(SKILLS_ROOT)) or "."
+                      for p in paths)
+    return [("SKILL.md", 0,
+             f"skill category '{where}' is not one of "
+             f"{', '.join(CATEGORIES)} — move it under one of them")]
+
+
+# ---------------------------------------------------------------------------
 # §3 Frontmatter
 # ---------------------------------------------------------------------------
+
+# Frontmatter fields every skill needs (authoring.md §3.1).
+REQUIRED_FIELDS = ("name", "type", "description")
+
+
+def _blank(fields: dict, key: str) -> bool:
+    """True if frontmatter field ``key`` is absent or empty (``""``)."""
+    if key not in fields:
+        return True
+    return fields[key][0].strip().strip("\"'") == ""
+
+
+@rule('AUT-3-1')
+def rule_3_1_required_fields(fields: dict) -> List[Finding]:
+    """Frontmatter MUST include ``name``, ``type``, and ``description``.
+
+    Rule: AUT-3-1
+    """
+    return [("SKILL.md", fields[k][1] if k in fields else 0,
+             f"frontmatter field '{k}' is missing or empty — add it")
+            for k in REQUIRED_FIELDS if _blank(fields, k)]
+
 
 
 @rule('AUT-3-2')
@@ -123,10 +244,8 @@ def rule_3_2_name_format(fields: dict) -> List[Finding]:
     Rule: AUT-3-2
     """
     findings: List[Finding] = []
-    if "name" not in fields:
-        findings.append(
-            ("SKILL.md", 0, "Missing 'name' field in frontmatter")
-        )
+    # Missing or blank field is AUT-3-1.
+    if _blank(fields, "name"):
         return findings
     name, lineno = fields["name"]
     if not re.match(r"^[a-z][a-z0-9-]{0,63}$", name):
@@ -146,10 +265,8 @@ def rule_3_3_type_values(fields: dict) -> List[Finding]:
     Rule: AUT-3-3
     """
     findings: List[Finding] = []
-    if "type" not in fields:
-        findings.append(
-            ("SKILL.md", 0, "Missing 'type' field in frontmatter")
-        )
+    # Missing or blank field is AUT-3-1.
+    if _blank(fields, "type"):
         return findings
     typ, lineno = fields["type"]
     if typ not in VALID_TYPES:
@@ -168,11 +285,8 @@ def rule_3_4_description_length(fields: dict) -> List[Finding]:
     Rule: AUT-3-4
     """
     findings: List[Finding] = []
-    if "description" not in fields:
-        findings.append(
-            ("SKILL.md", 0,
-             "Missing 'description' field in frontmatter")
-        )
+    # Missing or blank field is AUT-3-1.
+    if _blank(fields, "description"):
         return findings
     desc, lineno = fields["description"]
     if len(desc) > DESCRIPTION_MAX:

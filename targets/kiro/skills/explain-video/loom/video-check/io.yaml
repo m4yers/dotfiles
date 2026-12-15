@@ -1,0 +1,19 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    video_path: {type: string}
+    expected_s: {type: number}
+    beat_times:
+      $ref: ../../schemas/beat-times.yaml
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
+  required: [video_path, expected_s, beat_times, storyboard]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    check:
+      $ref: ../../schemas/check.yaml
+  required: [check]

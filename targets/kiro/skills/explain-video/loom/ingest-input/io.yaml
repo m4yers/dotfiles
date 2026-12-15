@@ -1,0 +1,32 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    subject:
+      type: string
+      minLength: 1
+      description: one line naming what to explain
+    brief:
+      type: string
+      description: facts and emphasis the conversation established
+    sources:
+      type: array
+      items: {type: string}
+      description: files or directories to study
+  required: [subject]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    subject: {type: string}
+    brief: {type: string}
+    sources:
+      type: array
+      items: {type: string}
+      description: absolute, existing paths
+    slug: {type: string}
+    out_path:
+      type: string
+      description: absolute, free ~/.kiro-videos/<slug>.mp4 path
+  required: [subject, brief, sources, slug, out_path]

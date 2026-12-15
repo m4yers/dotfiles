@@ -1,0 +1,130 @@
+---
+name: explain-video
+type: workflow
+description: Renders a narrated explainer video of code, architecture, or an idea with timed slides, offline voice, and karaoke subtitles. Use when the user says "explain video", "video explaining".
+---
+
+# Explain Video
+
+Explains code, architecture, a feature, or an idea to the operator as a short
+narrated video saved under `~/.kiro-videos/`.
+
+## Parameters
+
+- **subject** (required): one line naming what to explain, taken from the
+  invocation or the conversation.
+- **brief** (optional): facts, emphasis, and decisions the conversation
+  already established; empty when there are none.
+- **sources** (optional): absolute paths of files or directories to study;
+  pass one `--set 'sources[]=<path>'` per path, none for a pure idea.
+
+## Rules
+
+1. A `ready` batch with exactly one agent task MAY run inline: read its
+   `prompt_path`, follow it, write the output, then `runtime complete`.
+   Two or more agent tasks MUST go to parallel sub-agents.
+2. A failed task aborts the run; report BLOCKED with `error_path`, do not
+   re-run it.
+3. `runtime complete` MUST run in its own tool turn, after the agent's
+   result is back and its `output_path` is non-empty, because a batched
+   `complete` marks the task done on stale or missing output.
+4. Run without operator interaction: take `subject` from the invocation or
+   the conversation and put what the conversation established into
+   `brief`.
+
+## Workflow
+
+### Step 1: Ingest
+
+1. Set tiling activity:
+   ```bash
+   EV_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
+   $EV_TILING activity set "explain-video(<slug>): Ingest"
+   ```
+2. Set up aliases, caller state, and the tiling layout:
+   ```bash
+   EV_SKILLS=~/.kiro/skills
+   EV_ROOT=$EV_SKILLS/home/explain-video
+   EV_LOOM=$EV_SKILLS/home/loomv2/scripts/loom.sh
+   EV_SUBJECT='<one line: what to explain>'
+   EV_BRIEF='<what the conversation established, or empty>'
+   eval "$($EV_TILING layout build)"
+   ```
+3. Init the run (auto workdir under `/tmp/explain-video/`):
+   ```bash
+   EV_WD=$($EV_LOOM runtime init \
+       --loom-root "$EV_ROOT/loom" \
+       --set subject="$EV_SUBJECT" --set brief="$EV_BRIEF" \
+       --set 'sources[]=<abs path>')
+   ```
+4. If `runtime init` fails: NEEDS_CONTEXT. On success: proceed to Step 2.
+
+### Step 2: Drive the loop
+
+1. Set tiling activity:
+   ```bash
+   $EV_TILING activity set "explain-video(<slug>): Drive the loop"
+   ```
+2. Advance the graph; tool tasks run inside this call:
+   ```bash
+   $EV_LOOM runtime next "$EV_WD"
+   ```
+   Non-zero exit: BLOCKED, stderr carries `{failed_task, error_path}`.
+   `done: true`: go to sub-step 5.
+3. Run every `ready[]` entry (all `kind: agent`) per the agent-dispatch
+   helper; entries in one batch are independent, so dispatch them in
+   parallel.
+4. After each entry's result is back, complete it in its own tool turn,
+   then repeat from sub-step 2:
+   ```bash
+   $EV_LOOM runtime complete "$EV_WD" <task-address>
+   ```
+   Pass: it prints `ok`. Non-zero exit: BLOCKED with the task's
+   `schema-error.yaml`.
+5. Set tiling activity to Done, then read `publish-output`'s
+   `output.yaml` and report its `status`, `video_path`, `duration_s`, and
+   `open_notes` per `## Completion`:
+   ```bash
+   $EV_TILING activity set "explain-video(<slug>): Done"
+   ```
+
+## Helper: Dispatch agent task
+
+A batch with exactly one agent task runs inline: `fs_read` its
+`prompt_path`, follow it, and write the output with the `output init` /
+`output add` commands it gives. Otherwise dispatch each entry via the
+`subagent` MCP tool with `role: trusted` (grants file-read/write access),
+all in one `stages` array with no `depends_on`, with a prompt telling the
+sub-agent to `fs_read` the `prompt_path` and follow it.
+
+When a sub-agent returns, `fs_read` its `output_path`. Empty or missing:
+re-dispatch it once, then report BLOCKED with the task address and its
+`output_path`.
+
+A completion notice can be lost: re-check each pending `output_path` every 5
+minutes and complete its task as soon as it holds every `output.required` key.
+After 3 checks with no output, report BLOCKED with the task address and the
+`output_path`.
+
+## References
+
+- [Storyboard style](references/storyboard-style.md): the bar `story-write`
+  writes to and `video-review` judges against.
+
+## Completion
+
+| Status               | Criteria                                                   |
+|----------------------|------------------------------------------------------------|
+| `DONE`               | `publish-output` status `DONE`: the mp4 in                 |
+|                      | `~/.kiro-videos/` explains the subject per the brief,      |
+|                      | judged by the subject-aware review pass on top of the hard |
+|                      | checks; report its path and duration                       |
+| `DONE_WITH_CONCERNS` | `publish-output` status `DONE_WITH_CONCERNS`: mp4 copied   |
+|                      | with hard checks passed, but the review loop ran out of    |
+|                      | fuel before the video explained the subject; list          |
+|                      | `open_notes`                                               |
+| `BLOCKED`            | `runtime next` non-zero (report `error_path`), or          |
+|                      | `publish-output` status `BLOCKED`: hard checks still       |
+|                      | failed on the last round and nothing was copied            |
+| `NEEDS_CONTEXT`      | No subject in the invocation or the conversation, or       |
+|                      | `runtime init` rejected the parameters                     |

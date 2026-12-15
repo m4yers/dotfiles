@@ -1,0 +1,29 @@
+# Result of the deterministic video checks. Produced by video-check;
+# consumed by video-review, video-latch, and publish-output.
+type: object
+additionalProperties: false
+required: [hard_ok, streams_ok, duration_s, expected_s, transcript,
+           transcript_ratio, contact_sheets, findings]
+properties:
+  hard_ok:
+    type: boolean
+    description: streams, duration, and transcript hard checks all pass
+  streams_ok: {type: boolean}
+  duration_s: {type: number}
+  expected_s: {type: number}
+  transcript: {type: string}
+  transcript_ratio:
+    type: number
+    description: difflib ratio of transcript words to narration words
+  contact_sheets:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required: [png, beat_ids]
+      properties:
+        png: {type: string, description: absolute path}
+        beat_ids: {type: array, items: {type: string}}
+  findings:
+    type: array
+    items: {type: string}

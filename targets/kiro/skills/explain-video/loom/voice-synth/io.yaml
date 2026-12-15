@@ -1,0 +1,15 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
+  required: [storyboard]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    beats:
+      $ref: ../../schemas/voice-beats.yaml
+  required: [beats]

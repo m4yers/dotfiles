@@ -1,0 +1,31 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    video_path: {type: string}
+    check:
+      $ref: ../../schemas/check.yaml
+    verdict:
+      type: string
+      enum: [pass, revise]
+    notes:
+      $ref: ../../schemas/notes.yaml
+    out_path: {type: string}
+  required: [video_path, check, verdict, notes, out_path]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    status:
+      type: string
+      enum: [DONE, DONE_WITH_CONCERNS, BLOCKED]
+    video_path:
+      type: string
+      description: the delivered mp4; "" when nothing was copied
+    duration_s: {type: number}
+    open_notes:
+      type: array
+      items: {type: string}
+      description: review notes and check findings still open
+  required: [status, video_path, duration_s, open_notes]

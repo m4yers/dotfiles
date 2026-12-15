@@ -1,0 +1,27 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    subject: {type: string}
+    brief: {type: string}
+    sources:
+      type: array
+      items: {type: string}
+    slug: {type: string}
+    prev_storyboard:
+      type: [object, 'null']
+      description: previous round's storyboard (schemas/storyboard.yaml); null on the first round
+    prev_notes:
+      type: [array, 'null']
+      description: previous round's review notes (schemas/notes.yaml); null on the first round
+    __loom: {}
+    __task: {}
+  required: [subject, brief, sources, slug, prev_storyboard, prev_notes, __loom, __task]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
+  required: [storyboard]

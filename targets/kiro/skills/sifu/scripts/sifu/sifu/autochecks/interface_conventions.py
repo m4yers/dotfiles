@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from sifu.autochecks._helpers import Finding, rule
+from sifu.autochecks._helpers import Finding, rule, table_cells
 
 @rule('IFC-2-1')
 def rule_2_1_invocation_section(
@@ -70,8 +70,6 @@ def rule_2_4_api_commands_match(
 
     Rule: IFC-2-4
     """
-    import re
-
     findings: List[Finding] = []
 
     api_start = api_end = None
@@ -102,12 +100,7 @@ def rule_2_4_api_commands_match(
             continue
         if in_code:
             continue
-        if not line.strip().startswith("|"):
-            continue
-        # Skip header separator rows like '|---|---|'.
-        if re.match(r"^\s*\|[\s|:-]+\|\s*$", line):
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = table_cells(line)
         if not cells:
             continue
         first = cells[0]

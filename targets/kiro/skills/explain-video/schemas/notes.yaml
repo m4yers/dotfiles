@@ -1,0 +1,10 @@
+# Review notes, one per beat that needs a change. Produced by
+# video-review; carried by video-latch to story-write and publish-output.
+type: array
+items:
+  type: object
+  additionalProperties: false
+  required: [beat_id, issue]
+  properties:
+    beat_id: {type: string}
+    issue: {type: string, description: the concrete change the beat needs}

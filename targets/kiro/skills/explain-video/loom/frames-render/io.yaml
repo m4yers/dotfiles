@@ -1,0 +1,15 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
+  required: [storyboard]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    frames:
+      $ref: ../../schemas/frames.yaml
+  required: [frames]

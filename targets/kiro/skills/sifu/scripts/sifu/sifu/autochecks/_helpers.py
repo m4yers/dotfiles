@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from functools import wraps
-from typing import Callable, List, NamedTuple, Tuple
+from typing import Callable, List, NamedTuple, Optional, Tuple
 
 # ---------------------------------------------------------------------------
 # Types
@@ -184,6 +184,23 @@ def get_headings(
         if m:
             headings.append((i + 1, len(m.group(1)), m.group(2).strip()))
     return headings
+
+
+# ---------------------------------------------------------------------------
+# Markdown tables
+# ---------------------------------------------------------------------------
+
+def table_cells(line: str) -> Optional[List[str]]:
+    """Split a markdown table row into stripped cells.
+
+    Returns None for a line that is not a table row or is a header
+    separator row like ``|---|:--|``.
+    """
+    if not line.strip().startswith("|"):
+        return None
+    if re.match(r"^\s*\|[\s|:-]+\|\s*$", line):
+        return None
+    return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
 # ---------------------------------------------------------------------------

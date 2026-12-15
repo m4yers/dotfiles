@@ -1,0 +1,107 @@
+tasks:
+- id: ingest-input
+  kind: tool
+  version: 1
+- id: story-seed
+  kind: tool
+  version: 1
+  depends_on_all:
+  - ingest-input
+  input:
+    subject: ${task:ingest-input:subject}
+    brief: ${task:ingest-input:brief}
+    sources: ${task:ingest-input:sources}
+    slug: ${task:ingest-input:slug}
+    prev_storyboard: ${task:video-latch@prev:storyboard}
+    prev_notes: ${task:video-latch@prev:notes}
+- id: story-write
+  kind: agent
+  version: 1
+  depends_on_all:
+  - story-seed
+  input:
+    subject: ${task:story-seed:subject}
+    brief: ${task:story-seed:brief}
+    sources: ${task:story-seed:sources}
+    slug: ${task:story-seed:slug}
+    prev_storyboard: ${task:story-seed:prev_storyboard}
+    prev_notes: ${task:story-seed:prev_notes}
+- id: frames-render
+  kind: tool
+  version: 1
+  depends_on_all:
+  - story-write
+  input:
+    storyboard: ${task:story-write:storyboard}
+- id: voice-synth
+  kind: tool
+  version: 1
+  depends_on_all:
+  - story-write
+  input:
+    storyboard: ${task:story-write:storyboard}
+- id: video-assemble
+  kind: tool
+  version: 1
+  depends_on_all:
+  - frames-render
+  - voice-synth
+  input:
+    frames: ${task:frames-render:frames}
+    beats: ${task:voice-synth:beats}
+- id: video-check
+  kind: tool
+  version: 1
+  depends_on_all:
+  - story-write
+  - video-assemble
+  input:
+    video_path: ${task:video-assemble:video_path}
+    expected_s: ${task:video-assemble:expected_s}
+    beat_times: ${task:video-assemble:beat_times}
+    storyboard: ${task:story-write:storyboard}
+- id: video-review
+  kind: agent
+  version: 1
+  depends_on_all:
+  - story-seed
+  - story-write
+  - video-check
+  input:
+    subject: ${task:story-seed:subject}
+    brief: ${task:story-seed:brief}
+    check: ${task:video-check:check}
+    storyboard: ${task:story-write:storyboard}
+- id: video-latch
+  kind: tool
+  version: 1
+  depends_on_all:
+  - story-write
+  - video-assemble
+  - video-check
+  - video-review
+  input:
+    video_path: ${task:video-assemble:video_path}
+    check: ${task:video-check:check}
+    verdict: ${task:video-review:verdict}
+    notes: ${task:video-review:notes}
+    storyboard: ${task:story-write:storyboard}
+- id: publish-output
+  kind: tool
+  version: 1
+  depends_on_all:
+  - ingest-input
+  - video-latch
+  input:
+    video_path: ${task:video-latch:video_path}
+    check: ${task:video-latch:check}
+    verdict: ${task:video-latch:verdict}
+    notes: ${task:video-latch:notes}
+    out_path: ${task:ingest-input:out_path}
+latches:
+# 3 rounds: a first cut plus two revisions; notes that two revisions did
+# not close rarely close on a third, and each round re-renders the video.
+- task: video-latch
+  header: story-seed
+  fuel: 3
+  while_: ${task:video-latch:verdict} == 'revise'

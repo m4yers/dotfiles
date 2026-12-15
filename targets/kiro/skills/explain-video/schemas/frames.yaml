@@ -1,0 +1,11 @@
+# Rendered frames in storyboard order. Produced by frames-render;
+# consumed by video-assemble.
+type: array
+minItems: 1
+items:
+  type: object
+  additionalProperties: false
+  required: [beat_id, png]
+  properties:
+    beat_id: {type: string}
+    png: {type: string, description: absolute path to a 1920x1080 PNG}

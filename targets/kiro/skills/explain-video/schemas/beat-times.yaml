@@ -1,0 +1,16 @@
+# Where each beat sits in the encoded video. Produced by video-assemble;
+# consumed by video-check.
+type: array
+minItems: 1
+items:
+  type: object
+  additionalProperties: false
+  required: [beat_id, start_s, end_s, unspoken]
+  properties:
+    beat_id: {type: string}
+    start_s: {type: number}
+    end_s: {type: number}
+    unspoken:
+      type: array
+      items: {type: string}
+      description: words the voice skipped in this beat

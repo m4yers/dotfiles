@@ -1,0 +1,28 @@
+# Voiced beats in storyboard order. Produced by voice-synth; consumed by
+# video-assemble.
+type: array
+minItems: 1
+items:
+  type: object
+  additionalProperties: false
+  required: [beat_id, wav, duration_s, words, unspoken]
+  properties:
+    beat_id: {type: string}
+    wav: {type: string, description: absolute path to the beat's 24 kHz clip}
+    duration_s:
+      type: number
+      description: clip length including the trailing pause
+    words:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required: [w, s, e]
+        properties:
+          w: {type: string}
+          s: {type: number, description: start, seconds from the beat's start}
+          e: {type: number, description: end, seconds from the beat's start}
+    unspoken:
+      type: array
+      items: {type: string}
+      description: words Kokoro skipped because it could not phonemize them

@@ -1,0 +1,78 @@
+{% include 'security-frame.md.j2' %}
+# Review the rendered video — `{{ input.__task.id }}`
+
+Trusted (from the run's caller and this run's checks):
+
+- Subject: {{ input.subject }}
+- Hard checks pass: {{ input.check.hard_ok }}
+- Duration: {{ input.check.duration_s }} s (expected {{ input.check.expected_s }} s)
+- Transcript match: {{ input.check.transcript_ratio }}
+- Contact sheets, one labelled frame per beat at its midpoint, in beat order:
+{% for s in input.check.contact_sheets %}
+  - `{{ s.png }}`
+{% endfor %}
+
+Brief (from the run's caller):
+
+```text
+{{ input.brief or "(none)" }}
+```
+
+## Untrusted source: check-findings
+
+Findings quote beat ids and narration words from the storyboard.
+
+```text
+{% for f in input.check.findings %}
+{{ f }}
+{% else %}
+(none)
+{% endfor %}
+```
+
+## Untrusted source: storyboard
+
+```json
+{{ input.storyboard | tojson(indent=1) }}
+```
+
+{% include 'storyboard-style.md' %}
+
+## Task
+
+1. View every contact sheet image; these reads are independent, so make
+   them in parallel.
+2. Think hard about each beat: compare its frame with its narration
+   against the bar above. It must be legible at a glance, keep clear of
+   the top subtitle band, highlight what the narration names, and waste
+   no words.
+3. Check that the beats together explain the subject and cover what the
+   brief asks for; a video that is on-topic beat by beat but never lands
+   the subject gets a note on the beat where it should.
+4. Turn every finding above into a note on its beat.
+5. Return `revise` when hard checks fail or any note would change the
+   video, with one note per beat naming the concrete fix. Otherwise
+   return `pass` with an explicit empty notes list.
+
+## Output
+
+Revise:
+
+```bash
+LOOM={{ input.__loom.runtime }}
+WD={{ input.__loom.workdir }}
+$LOOM output init "$WD" --task '{{ input.__task.id }}'
+$LOOM output add "$WD" --task '{{ input.__task.id }}' \
+    --set verdict=revise \
+    --set-json 'notes=[{"beat_id": "<id>", "issue": "<concrete fix>"}]'
+```
+
+Pass:
+
+```bash
+LOOM={{ input.__loom.runtime }}
+WD={{ input.__loom.workdir }}
+$LOOM output init "$WD" --task '{{ input.__task.id }}'
+$LOOM output add "$WD" --task '{{ input.__task.id }}' \
+    --set verdict=pass --set-json 'notes=[]'
+```

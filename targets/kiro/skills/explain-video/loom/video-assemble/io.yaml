@@ -1,0 +1,22 @@
+version: 1
+input:
+  type: object
+  additionalProperties: false
+  properties:
+    frames:
+      $ref: ../../schemas/frames.yaml
+    beats:
+      $ref: ../../schemas/voice-beats.yaml
+  required: [frames, beats]
+output:
+  type: object
+  additionalProperties: false
+  properties:
+    video_path: {type: string}
+    expected_s:
+      type: number
+      description: sum of beat durations
+    subs_path: {type: string}
+    beat_times:
+      $ref: ../../schemas/beat-times.yaml
+  required: [video_path, expected_s, subs_path, beat_times]
