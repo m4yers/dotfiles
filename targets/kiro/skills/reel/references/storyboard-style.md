@@ -6,7 +6,9 @@ The bar the storyboard is written to and reviewed against.
 
 - The viewer is the operator, who knows the domain. Use the fewest words that
   land the point; skip definitions they already know.
-- Aim for 60-180 s in total. Cut a beat before you shorten every beat.
+- Aim for 60-180 s in total. This is a soft target: run longer when the
+  brief needs it, and never cut content or raise a review note only to meet
+  it. When trimming, cut a beat before you shorten every beat.
 - One idea per beat: 1-2 spoken sentences over one visual.
 
 ## Picking the visual
