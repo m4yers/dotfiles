@@ -47,7 +47,7 @@ from kokoro import KPipeline
 VOICE = "af_nova"  # operator's choice
 RATE = 24000  # Kokoro's fixed output sample rate
 # 0.9x Kokoro's default rate reads as deliberate without dragging.
-SPEED = 1.0
+SPEED = 0.95
 # Each sentence is voiced as its own chunk so a gap can follow it; Kokoro
 # alone runs sentences together.
 SENTENCE_SPLIT = r"(?<=[.!?;:])\s+"
@@ -56,12 +56,20 @@ SENTENCE_SPLIT = r"(?<=[.!?;:])\s+"
 # before the video ends.
 SENTENCE_GAP_S, PAUSE_S, TAIL_S = 0.35, 0.6, 0.8
 # Terms Kokoro mispronounces, mapped to Misaki phonemes. Kokoro spells
-# all-caps words letter by letter and skips "var", so a respelling cannot
-# fix these; the inline [word](/phonemes/) form keeps the written word as the
+# all-caps words letter by letter and skips words missing from its
+# dictionary ("var", "struct", "segfault"), so a respelling cannot fix
+# these; the inline [word](/phonemes/) form keeps the written word as the
 # token, so subtitles still show it.
 PRONUNCIATIONS = {
     "VARCHAR": "vˈɑɹ ʧˈɑɹ",
     "VARBYTE": "vˈɑɹ bˈIt",
+    "RAFF": "ɹˈæf",
+    "struct": "stɹˈʌkt",
+    "structs": "stɹˈʌkts",
+    "segfault": "sˈɛɡfˌɔlt",
+    "segfaults": "sˈɛɡfˌɔlts",
+    "segfaulted": "sˈɛɡfˌɔltəd",
+    "nullable": "nˈʌləbəl",
 }
 PRONOUNCE_RE = re.compile(r"\b(" + "|".join(PRONUNCIATIONS) + r")\b")
 
