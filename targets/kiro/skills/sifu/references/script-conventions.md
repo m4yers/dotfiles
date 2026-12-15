@@ -102,7 +102,8 @@ $TILING activity set "..."
 ## 5. Python Scripts
 
 1. (rule: SCR-5-1, severity: 70) Stdlib-only scripts MUST be a single file
-   without `pyproject.toml`, invoked directly via `python3`.
+   without `pyproject.toml`, invoked directly via `python3`. (check:
+   `autochecks/script_conventions.py:rule_5_1_stdlib_single_file`)
 
 2. (rule: SCR-5-2, severity: 90) Each dependency-using package under `scripts/`
    MUST have its own `pyproject.toml` and `uv.lock` at the package root. (check:
@@ -110,15 +111,17 @@ $TILING activity set "..."
 
 3. (rule: SCR-5-3, severity: 90) Each dependency-using package MUST be invoked
    through a `.sh` shim in `scripts/` that runs `uv run --project ... python
-   -m`.
+   -m`. (check: `autochecks/script_conventions.py:rule_5_3_dep_package_shim`)
 
 4. (rule: SCR-5-4, severity: 70) Callers MUST invoke the `.sh` shim, not the
    package internals.
 
 5. (rule: SCR-5-5, severity: 70) `.venv/` MUST be gitignored at any depth.
+   (check: `autochecks/script_conventions.py:rule_5_5_venv_gitignored`)
 
 6. (rule: SCR-5-6, severity: 90) `uv.lock` MUST be committed, because installs
-   MUST be reproducible.
+   MUST be reproducible. (check:
+   `autochecks/script_conventions.py:rule_5_6_uv_lock_committed`)
 
 ```
 scripts/
@@ -154,7 +157,8 @@ exec env PYTHONPATH="${SCRIPTS_DIR}${PYTHONPATH:+:${PYTHONPATH}}" \
 1. (rule: SCR-6-1, severity: 70) Skills rendering Jinja templates MUST use the
    `template` skill rather than vendoring `jinja2`, because `template` owns that
    dependency and provides one shared venv, a strict-undefined renderer, and a
-   consistent error surface.
+   consistent error surface. (check:
+   `autochecks/script_conventions.py:rule_6_1_no_vendored_jinja`)
 2. (rule: SCR-6-2, severity: 20) `--var KEY=VALUE` MAY be used only for trivial
    scalars.
 3. (rule: SCR-6-3, severity: 80) Callers MUST capture stdout to a file or pipe;

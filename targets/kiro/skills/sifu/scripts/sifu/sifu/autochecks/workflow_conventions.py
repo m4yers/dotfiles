@@ -473,38 +473,102 @@ def _template_sections() -> List[Tuple[str, bool]]:
     return out
 
 
+# Code fence opener/closer, also as the first content of a list item
+# (`3. ```bash`), which `get_headings` does not recognise.
+_FENCE = re.compile(r"^\s*(?:(?:\d+\.|[-*+])\s+)?```(.*)$")
+
+
+def _fenced(lines: List[str]) -> List[Tuple[int, str, str]]:
+    """``(1-based line, text, fence info)`` per line; info is the
+    opening fence's language inside a fence, None outside."""
+    out, info = [], None
+    for i, line in enumerate(lines):
+        m = _FENCE.match(line)
+        if m:
+            info = m.group(1).strip() if info is None else None
+            out.append((i + 1, line, None))
+            continue
+        out.append((i + 1, line, info))
+    return out
+
+
+# Template helper section -> task kind it drives. A graph without that
+# kind needs no helper, so its absence is not a missing section.
+_HELPER_KIND = {"helper: dispatch agent task": "agent",
+                "helper: drive human gate": "human"}
+
+
+def _graph_kinds(skill_dir: Path) -> set:
+    """Task kinds across the skill's graphs, following subgraph
+    ``graph:`` files and ``root:`` dirs (the host drives their tasks)."""
+    kinds: set = set()
+    todo = [g.resolve() for g in _graph_files(skill_dir)]
+    seen: set = set()
+    while todo:
+        graph = todo.pop()
+        if graph in seen or not graph.is_file():
+            continue
+        seen.add(graph)
+        try:
+            data = yaml.safe_load(graph.read_text(encoding="utf-8")) or {}
+        except yaml.YAMLError:
+            continue
+        for task in _tasks(data) if isinstance(data, dict) else []:
+            kinds.add(task.get("kind"))
+            if task.get("graph"):
+                todo.append((graph.parent / str(task["graph"])).resolve())
+            elif task.get("root"):
+                todo.append((graph.parent / str(task["root"])
+                             / "graph.yaml").resolve())
+    return kinds
+
+
 @rule('WFL-2-3')
 def rule_2_3_template_section_order(
-    headings: List[Tuple[int, int, str]],
+    lines: List[str], skill_dir: Path,
 ) -> List[Finding]:
     """SKILL.md MUST carry the template's sections in the template's
-    order (other H2s are allowed). The activity half of the rule is
-    WFL-2-2.
+    order (other H2s are allowed). A helper section is required only
+    when the graphs hold its task kind. The activity half of the rule
+    is WFL-2-2.
 
     Rule: WFL-2-3
     """
     findings: List[Finding] = []
     sections = _template_sections()
+    kinds = _graph_kinds(skill_dir)
     order = {text.lower(): i for i, (text, _) in enumerate(sections)}
-    h2 = [(ln, text) for ln, level, text in headings if level == 2]
+    h2 = [(ln, text[3:].strip()) for ln, text, info in _fenced(lines)
+          if info is None and text.startswith("## ")]
     present = {text.lower() for _, text in h2}
     for text, required in sections:
+        needs = _HELPER_KIND.get(text.lower())
+        if needs and needs not in kinds:
+            continue
         if required and text.lower() not in present:
             findings.append(("SKILL.md", 0,
                              f"missing template section '## {text}'"))
-    last, last_text = -1, ""
-    for ln, text in h2:
-        idx = order.get(text.lower())
-        if idx is None:
-            continue
-        if idx < last:
+    known = [(ln, text, order[text.lower()]) for ln, text in h2
+             if text.lower() in order]
+    in_order = _longest_ordered(known)
+    for k, (ln, text, _) in enumerate(known):
+        if k not in in_order:
             findings.append(("SKILL.md", ln,
-                             f"section '## {text}' comes after "
-                             f"'## {last_text}' — follow the template "
-                             f"order"))
-        else:
-            last, last_text = idx, text
+                             f"section '## {text}' is out of template "
+                             f"order — move it to follow "
+                             f"workflow.md.j2"))
     return findings
+
+
+def _longest_ordered(items: List[Tuple[int, str, int]]) -> set:
+    """Positions of a longest subsequence with non-decreasing template
+    index; the rest are the misplaced sections."""
+    best: List[List[int]] = []
+    for k, (_, _, idx) in enumerate(items):
+        prev = max((b for b in best if items[b[-1]][2] <= idx),
+                   key=len, default=[])
+        best.append(prev + [k])
+    return set(max(best, key=len, default=[]))
 
 
 # Standalone shell assignment: `[export ]NAME=` at line start.
@@ -544,18 +608,13 @@ def _standalone_assignments(lines: List[str]) -> List[Tuple[int, str]]:
     """``(1-based line, name)`` per standalone assignment in bash
     fences, skipping heredoc bodies and `NAME=x cmd` prefixes."""
     out: List[Tuple[int, str]] = []
-    in_bash, heredoc = False, ""
-    for i, line in enumerate(lines):
-        stripped = line.strip()
+    heredoc = ""
+    for lineno, line, info in _fenced(lines):
         if heredoc:
-            if stripped == heredoc:
+            if line.strip() == heredoc:
                 heredoc = ""
             continue
-        if stripped.startswith("```"):
-            in_bash = not in_bash and stripped[3:].strip() in (
-                "bash", "sh", "shell")
-            continue
-        if not in_bash:
+        if info not in ("bash", "sh", "shell"):
             continue
         hd = _HEREDOC.search(line)
         m = _ASSIGN.match(line)
@@ -563,7 +622,7 @@ def _standalone_assignments(lines: List[str]) -> List[Tuple[int, str]]:
             end = _value_end(m.group(2))
             rest = "" if end < 0 else m.group(2)[end:].strip()
             if not rest or rest.startswith(("#", ";", "&&", "||", "\\")):
-                out.append((i + 1, m.group(1)))
+                out.append((lineno, m.group(1)))
         if hd:
             heredoc = hd.group(1)
     return out
@@ -622,16 +681,23 @@ _SUBCMDS = {"output": ("init", "add"),
 _POSITIONAL_TASK = ("complete", "fail", "reset")
 
 
+def _commands(line: str) -> List[str]:
+    """The shell text of ``line``: its inline code spans when it has
+    any (prose around them is not a command), else the whole line."""
+    spans = re.findall(r"`([^`]+)`", line)
+    return spans if "`" in line else [line]
+
+
 def _shell_words(line: str) -> List[str]:
     """Split ``line`` into words, keeping each ``{{ ... }}`` whole and
-    dropping quotes and backticks."""
+    dropping quotes."""
     jinja: List[str] = []
 
     def keep(m):
         jinja.append(m.group(0))
         return f"\x00{len(jinja) - 1}\x00"
 
-    text = _JINJA.sub(keep, line).replace("`", " ")
+    text = _JINJA.sub(keep, line)
     words = re.findall(r"\"[^\"]*\"|'[^']*'|\S+", text)
     out = []
     for w in words:
@@ -649,13 +715,58 @@ def _resolve(word: str, assigns: dict) -> str:
     return word
 
 
-def _meta_problem(value: str, meta: str) -> str:
-    """Why ``value`` is not taken from ``input.<meta>``, or ''."""
+def _meta_problem(value: str, meta: str, literal: "re.Pattern[str]") -> str:
+    """Why ``value`` is not taken from ``input.<meta>``, or ''.
+    Literals count only when they match ``literal`` (a path, an id);
+    `$VAR` set outside the prompt and `<placeholder>` are undecidable."""
     if "{{" in value:
         return "" if f"input.{meta}" in value else f"not from input.{meta}"
-    if "$" in value or value.startswith("<"):
-        return ""
-    return f"literal '{value}' instead of input.{meta}"
+    if literal.fullmatch(value):
+        return f"literal '{value}' instead of input.{meta}"
+    return ""
+
+
+_LITERAL_PATH = re.compile(r"[~/]\S*")
+_LITERAL_ID = re.compile(r"[a-z][a-z0-9{}/-]*")
+
+
+def _loom_call_problems(words: List[str], assigns: dict) -> List[str]:
+    """One message per loom call in ``words`` whose CLI, workdir or
+    task address is not taken from the `input.__loom` / `__task`
+    meta inputs."""
+    out: List[str] = []
+    for i in range(1, len(words) - 1):
+        if words[i + 1] not in _SUBCMDS.get(words[i], ()):
+            continue
+        cli = _resolve(words[i - 1], assigns)
+        if "{{" not in cli and "/" not in cli and "$" not in cli:
+            continue  # prose mention such as `loom output add`
+        sub = words[i + 1]
+        args = words[i + 2:]
+        problems = []
+        p = _meta_problem(cli, "__loom.runtime", _LITERAL_PATH)
+        if p:
+            problems.append(f"CLI {p}")
+        if args and not args[0].startswith("-"):
+            p = _meta_problem(_resolve(args[0], assigns),
+                              "__loom.workdir", _LITERAL_PATH)
+            if p:
+                problems.append(f"workdir {p}")
+        task = ""
+        if "--task" in args and args.index("--task") + 1 < len(args):
+            task = args[args.index("--task") + 1]
+        elif sub in _POSITIONAL_TASK and len(args) > 1:
+            task = args[1]
+        if task:
+            p = _meta_problem(_resolve(task, assigns),
+                              "__task.id", _LITERAL_ID)
+            if p:
+                problems.append(f"task address {p}")
+        for p in problems:
+            out.append(f"`{words[i]} {sub}` {p} — use "
+                       f"{{{{ input.__loom.* }}}} / "
+                       f"{{{{ input.__task.id }}}}")
+    return out
 
 
 @rule('WFL-6-2')
@@ -684,37 +795,9 @@ def rule_6_2_prompt_loom_meta(skill_dir: Path) -> List[Finding]:
                 words = _shell_words(m.group(2))
                 assigns[m.group(1)] = words[0] if words else ""
         for lineno, ln in enumerate(lines, 1):
-            words = _shell_words(ln)
-            for i in range(1, len(words) - 1):
-                if words[i + 1] not in _SUBCMDS.get(words[i], ()):
-                    continue
-                cli = _resolve(words[i - 1], assigns)
-                if "{{" not in cli and "/" not in cli and "$" not in cli:
-                    continue  # prose mention such as `loom output add`
-                sub = words[i + 1]
-                args = words[i + 2:]
-                problems = []
-                p = _meta_problem(cli, "__loom.runtime")
-                if p:
-                    problems.append(f"CLI {p}")
-                if args and not args[0].startswith("-"):
-                    p = _meta_problem(_resolve(args[0], assigns),
-                                      "__loom.workdir")
-                    if p:
-                        problems.append(f"workdir {p}")
-                task = ""
-                if "--task" in args and args.index("--task") + 1 < len(args):
-                    task = args[args.index("--task") + 1]
-                elif sub in _POSITIONAL_TASK and len(args) > 1:
-                    task = args[1]
-                if task:
-                    p = _meta_problem(_resolve(task, assigns), "__task.id")
-                    if p:
-                        problems.append(f"task address {p}")
-                for p in problems:
-                    findings.append(
-                        (rel, lineno,
-                         f"`{words[i]} {sub}` {p} — use "
-                         f"{{{{ input.__loom.* }}}} / "
-                         f"{{{{ input.__task.id }}}}"))
+            for cmd in _commands(ln):
+                findings.extend(
+                    (rel, lineno, msg)
+                    for msg in _loom_call_problems(
+                        _shell_words(cmd), assigns))
     return findings

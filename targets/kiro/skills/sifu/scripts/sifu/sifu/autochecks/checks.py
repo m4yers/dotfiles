@@ -163,7 +163,6 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
     findings.extend(authoring.rule_1_1_skill_location(skill_dir))
     findings.extend(authoring.rule_1_7_loom_task_roots(skill_dir))
     findings.extend(authoring.rule_2_1_category(skill_dir))
-    # ANCHOR: authoring-custom
 
     # authoring.md §1 Directory Structure.
     findings.extend(authoring.rule_1_3_md_under_references(skill_dir))
@@ -202,11 +201,9 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
     )
     findings.extend(script_conventions.rule_5_1_stdlib_single_file(skill_dir))
     findings.extend(script_conventions.rule_5_3_dep_package_shim(skill_dir))
-    findings.extend(script_conventions.rule_5_4_callers_use_shim(skill_dir))
     findings.extend(script_conventions.rule_5_5_venv_gitignored(skill_dir))
     findings.extend(script_conventions.rule_5_6_uv_lock_committed(skill_dir))
     findings.extend(script_conventions.rule_6_1_no_vendored_jinja(skill_dir))
-    # ANCHOR: script-custom
 
     # Type-specific structure (interface / tool / workflow / reference /
     # flow / principle).
@@ -268,7 +265,33 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
                     skill_dir,
                 )
             )
-            # ANCHOR: workflow-custom
+            findings.extend(
+                workflow_conventions.rule_2_3_template_section_order(
+                    lines, skill_dir,
+                )
+            )
+            findings.extend(
+                workflow_conventions.rule_3_6_loop_outflow_via_latch(
+                    skill_dir,
+                )
+            )
+            findings.extend(
+                workflow_conventions.rule_4_2_entry_exit_names(skill_dir)
+            )
+            findings.extend(
+                workflow_conventions.rule_4_3_task_id_kebab(skill_dir)
+            )
+            findings.extend(
+                workflow_conventions.rule_6_1_prompt_body_per_kind(skill_dir)
+            )
+            findings.extend(
+                workflow_conventions.rule_6_2_prompt_loom_meta(skill_dir)
+            )
+            findings.extend(
+                workflow_conventions.rule_7_1_caller_state_prefix(
+                    lines, fields,
+                )
+            )
         elif skill_type == "flow":
             findings.extend(
                 flow_conventions.rule_2_2_workflow_section(headings)
@@ -282,7 +305,6 @@ def lint_skill(skill_dir: Path) -> List[Finding]:
             findings.extend(
                 flow_conventions.rule_6_3_no_api_tables(lines, headings)
             )
-            # ANCHOR: flow-custom
         elif skill_type == "reference":
             findings.extend(
                 reference_conventions.rule_2_1_must_load_when(fields)

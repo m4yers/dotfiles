@@ -257,96 +257,23 @@ def rule_5_3_dep_package_shim(skill_dir: Path) -> List[Finding]:
     return findings
 
 
-def _caller_files(skill_dir: Path) -> List[Path]:
-    files = [skill_dir / "SKILL.md"]
-    for loom_dir in sorted(skill_dir.glob("loom*/")):
-        if not loom_dir.is_dir():
-            continue
-        files.extend(sorted(p for p in loom_dir.rglob("*")
-                            if p.is_file()
-                            and (p.name.endswith(".md.j2")
-                                 or p.name == "tool.sh")
-                            and not _skipped(p, skill_dir)))
-    return [f for f in files if f.is_file()]
-
-
-def _module_names(pkg: Path) -> List[str]:
-    """Names ``python -m`` takes for a package: the package dir itself
-    and each subdir that is an importable package."""
-    def importable(d: Path) -> bool:
-        return ((d / "__init__.py").is_file()
-                or (d / "__main__.py").is_file())
-    names = [pkg.name] if importable(pkg) else []
-    names += [d.name for d in sorted(pkg.iterdir())
-              if d.is_dir() and d.name not in _SKIP_DIRS and importable(d)]
-    return names
-
-
-def _logical_lines(lines: List[str]):
-    """Yield ``(first line number, joined text)`` with backslash
-    continuations merged."""
-    i = 0
-    while i < len(lines):
-        start, text = i, lines[i]
-        while text.rstrip().endswith("\\") and i + 1 < len(lines):
-            i += 1
-            text = text.rstrip()[:-1] + " " + lines[i]
-        yield start + 1, text
-        i += 1
-
-
-@rule('SCR-5-4')
-def rule_5_4_callers_use_shim(skill_dir: Path) -> List[Finding]:
-    """Callers MUST invoke the ``.sh`` shim, not the package internals.
-
-    Rule: SCR-5-4
-    """
-    findings: List[Finding] = []
-    patterns = [
-        (re.compile(r"\buv run\b.*--project\b"), "`uv run --project`"),
-        (re.compile(r"\.venv/bin/"), "`.venv/bin/`"),
-    ]
-    for pkg in _packages(skill_dir):
-        for mod in _module_names(pkg):
-            patterns.append(
-                (re.compile(rf"\bpython3?\s+-m\s+{re.escape(mod)}\b"),
-                 f"`python -m {mod}`"))
-            patterns.append(
-                (re.compile(rf"scripts/{re.escape(pkg.name)}/"
-                            rf"{re.escape(mod)}/"),
-                 f"path into scripts/{pkg.name}/{mod}/"))
-    for path in _caller_files(skill_dir):
-        lines = path.read_text(encoding="utf-8",
-                               errors="replace").splitlines()
-        for lineno, text in _logical_lines(lines):
-            for pat, label in patterns:
-                if pat.search(text):
-                    findings.append(
-                        (_rel(path, skill_dir), lineno,
-                         f"invokes package internals ({label}) — call "
-                         f"the scripts/*.sh shim instead")
-                    )
-                    break
-    return findings
-
-
 @rule('SCR-5-5')
 def rule_5_5_venv_gitignored(skill_dir: Path) -> List[Finding]:
     """``.venv/`` MUST be gitignored at any depth.
 
     Rule: SCR-5-5
     """
-    packages = _packages(skill_dir)
-    if not packages or not _in_git(skill_dir):
+    projects = [pp.parent for pp in _pyprojects(skill_dir)]
+    if not projects or not _in_git(skill_dir):
         return []
     findings: List[Finding] = []
-    for pkg in packages:
+    for proj in projects:
         # Trailing slash: git matches a `.venv/` pattern only against
         # directories, and the venv may not exist yet.
-        if _git(["check-ignore", "-q", ".venv/"], pkg) != 0:
+        if _git(["check-ignore", "-q", ".venv/"], proj) != 0:
             findings.append(
-                (_rel(pkg, skill_dir), 0,
-                 f"{_rel(pkg, skill_dir)}/.venv/ is not gitignored — "
+                (_rel(proj, skill_dir), 0,
+                 f"{_rel(proj, skill_dir)}/.venv/ is not gitignored — "
                  f"add `.venv/` to a .gitignore")
             )
     return findings
@@ -360,8 +287,13 @@ def rule_5_6_uv_lock_committed(skill_dir: Path) -> List[Finding]:
     Rule: SCR-5-6
     """
     findings: List[Finding] = []
-    in_git = None
-    for pp in _pyprojects(skill_dir):
+    pyprojects = _pyprojects(skill_dir)
+    in_git = bool(pyprojects) and _in_git(skill_dir)
+    # A skill not yet committed cannot have a committed lock yet; only
+    # an ignored lock or a committed skill without its lock violates.
+    skill_tracked = in_git and _git(
+        ["ls-files", "--error-unmatch", "SKILL.md"], skill_dir) == 0
+    for pp in pyprojects:
         lock = pp.parent / "uv.lock"
         rel = _rel(lock, skill_dir)
         if not lock.is_file():
@@ -370,11 +302,14 @@ def rule_5_6_uv_lock_committed(skill_dir: Path) -> List[Finding]:
                  f"no {rel} next to pyproject.toml — run `uv lock` and "
                  f"commit it")
             )
-            continue
-        if in_git is None:
-            in_git = _in_git(skill_dir)
-        if in_git and _git(["ls-files", "--error-unmatch", "uv.lock"],
-                           pp.parent) != 0:
+        elif in_git and _git(["check-ignore", "-q", "uv.lock"],
+                             pp.parent) == 0:
+            findings.append(
+                (rel, 0, f"{rel} is gitignored — unignore and commit it")
+            )
+        elif skill_tracked and _git(
+                ["ls-files", "--error-unmatch", "uv.lock"],
+                pp.parent) != 0:
             findings.append(
                 (rel, 0, f"{rel} is not tracked by git — commit it")
             )

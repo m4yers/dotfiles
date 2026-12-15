@@ -44,7 +44,9 @@ supported driver; legacy-loom skills SHOULD migrate. Supplements
    (check: `autochecks/workflow_conventions.py:rule_2_2_activity_pattern`)
 3. (rule: WFL-2-3, severity: 70) Reviews MUST diff an existing SKILL.md against
    the template's section order and flag missing sections or absent activity
-   tracking.
+   tracking; a `Helper:` section is required only when the graphs hold its
+   task kind. (check:
+   `autochecks/workflow_conventions.py:rule_2_3_template_section_order`)
 
 Layout:
 
@@ -86,7 +88,8 @@ Layout:
    them and drift breaks resume.
 6. (rule: WFL-3-6, severity: 90) Loop outflow MUST leave through the latch. When
    downstream tasks need a loop-body value (a design, a plan), make the latch a
-   pass-through tool that carries it out of the region.
+   pass-through tool that carries it out of the region. (check:
+   `autochecks/workflow_conventions.py:rule_3_6_loop_outflow_via_latch`)
 
 ## 4. Task and File Naming
 
@@ -97,10 +100,12 @@ Layout:
    `autochecks/workflow_conventions.py:rule_4_1_task_folder_alignment`)
 2. (rule: WFL-4-2, severity: 50) The entry task SHOULD be `ingest-input` and the
    exit `publish-output`, per the naming conventions in loomv2's grammar
-   reference.
+   reference. (check:
+   `autochecks/workflow_conventions.py:rule_4_2_entry_exit_names`)
 3. (rule: WFL-4-3, severity: 70) Other task ids MUST be domain-prefixed kebab
    (`<domain>-<action>`, matching `^[a-z][a-z0-9]*(-[a-z0-9{}]+)+$`) so related
-   tasks group.
+   tasks group. (check:
+   `autochecks/workflow_conventions.py:rule_4_3_task_id_kebab`)
 4. (rule: WFL-4-4, severity: 70) Fan-out of one task definition MUST use `ref`
    instances of one folder; reuse of a whole sub-pipeline MUST use a `kind:
    subgraph` entry.
@@ -137,10 +142,12 @@ $LOOM output add  "$WD" --task <task-address> \
 
 1. (rule: WFL-6-1, severity: 90) Each agent task MUST ship `prompt.md.j2`, each
    human task `message.md.j2`, in its task folder; they render against
-   `input.yaml` as `input.<field>`.
+   `input.yaml` as `input.<field>`. (check:
+   `autochecks/workflow_conventions.py:rule_6_1_prompt_body_per_kind`)
 2. (rule: WFL-6-2, severity: 90) Prompts MUST read the loom CLI and workdir from
    `input.__loom.runtime` and `input.__loom.workdir`, and their own address from
-   `input.__task.id`; declare `__loom: {}` / `__task: {}` in `io.yaml`.
+   `input.__task.id`; declare `__loom: {}` / `__task: {}` in `io.yaml`. (check:
+   `autochecks/workflow_conventions.py:rule_6_2_prompt_loom_meta`)
 3. (rule: WFL-6-3, severity: 65) Each prompt MUST be terse: H1 naming the task
    (after the security-frame include when WFL-6-5 applies), inputs at the top,
    a `## Task` section in imperative sentences, and a `## Output` section with
@@ -157,6 +164,7 @@ $LOOM output add  "$WD" --task <task-address> \
 1. (rule: WFL-7-1, severity: 70) Caller-state variables in SKILL.md MUST use a
    2–4 character prefix from the skill name (`sifu` → `SIFU_`, `cr-review` →
    `CR_`), because bare names like `WD` clobber each other across skills.
+   (check: `autochecks/workflow_conventions.py:rule_7_1_caller_state_prefix`)
 2. (rule: WFL-7-2, severity: 10) On a prefix collision, append a disambiguator
    (`swim-builder` → `SWB_`).
 3. (rule: WFL-7-3, severity: 10) Script aliases are named per SCR-3-1: the
@@ -201,7 +209,8 @@ SIFU_WD=$($SIFU_LOOM runtime init --loom-root "$SIFU_ROOT/loom" \
 3. (rule: WFL-10-3, severity: 85) A workflow MUST NOT be a passive rule set,
    because that is a `reference`.
 4. (rule: WFL-10-4, severity: 85) A workflow MUST NOT be prose-only steps with
-   no graph, because that is a `flow`.
+   no graph, because that is a `flow`. (check:
+   `autochecks/workflow_conventions.py:rule_3_1_loomv2_driver`)
 
 ## 11. Anti-Gaming Success Criteria
 
