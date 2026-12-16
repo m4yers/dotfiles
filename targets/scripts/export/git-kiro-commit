@@ -2,19 +2,30 @@
 # git-kiro-commit — Stage all changes, generate a commit message with Kiro,
 # and push after confirmation.
 #
-# Usage: git-kiro-commit
+# Usage: git-kiro-commit [--push]
 #
 # Flow:
 #   1. Stages all tracked and untracked files (git add -A)
 #   2. Bails out if there's nothing to commit
 #   3. Sends the cached diff to kiro-cli to generate a commit message
 #   4. Prints the message and asks for confirmation
-#   5. Commits and pushes on approval
+#   5. Commits on approval, and pushes too when given --push
 #
 # Requirements: git, kiro-cli
 # Vim binding: nnoremap <leader>gk :!git-kiro-commit<cr>
 
 set -euo pipefail
+
+usage() { sed -n 's/^# \(Usage: .*\)/\1/p' "$0"; }
+
+push=false
+for arg in "$@"; do
+  case "$arg" in
+    --push) push=true ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Error: unknown argument '$arg'." >&2; usage >&2; exit 2 ;;
+  esac
+done
 
 if ! command -v kiro-cli &>/dev/null; then
   echo "Error: kiro-cli not found in PATH."
@@ -47,5 +58,5 @@ echo "-------------------------------"
 read -p "Commit with this message? [Y/n] " confirm
 if [[ "${confirm:-Y}" =~ ^[Yy]$ ]]; then
   git commit -m "$msg"
-  [[ "${1:-}" == "--push" ]] && git push
+  if $push; then git push; fi
 fi
