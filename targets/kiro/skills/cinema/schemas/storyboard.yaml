@@ -39,7 +39,7 @@ properties:
                 additionalProperties: false
                 required: [kind, title]
                 properties:
-                  kind: {type: string, enum: [text, code, diagram]}
+                  kind: {type: string, enum: [text, code, diagram, image]}
                   title: {type: string}
                   bullets:
                     type: array
@@ -65,3 +65,12 @@ properties:
                   dot:
                     type: string
                     description: kind diagram only; full graphviz source
+                  image:
+                    type: object
+                    description: kind image only; the file is embedded in the slide
+                    additionalProperties: false
+                    required: [source_path]
+                    properties:
+                      source_path:
+                        type: string
+                        description: absolute path to a .png, .jpg, .jpeg, .gif, or .svg file

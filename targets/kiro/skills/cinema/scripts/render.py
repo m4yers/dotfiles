@@ -14,6 +14,7 @@ Usage: render.py <input.yaml> <output.yaml>   (cwd = task workdir)
 input.yaml:  {storyboard: <schemas/storyboard.yaml>}
 output.yaml: {frames: [{beat_id, png}]}  png is an absolute path
 """
+import base64
 import html
 import shutil
 import string
@@ -30,7 +31,7 @@ from pygments.formatters import HtmlFormatter
 from pygments.lexers import TextLexer, get_lexer_by_name, get_lexer_for_filename
 from pygments.util import ClassNotFound
 
-from storyboard_check import problems
+from storyboard_check import IMAGE_TYPES, problems
 
 SKILL = Path(__file__).resolve().parent.parent
 TEMPLATE = string.Template((SKILL / "templates" / "slide.html").read_text())
@@ -96,7 +97,17 @@ def diagram_body(visual: dict) -> str:
     return f'<div class="diagram">{head}>{rest}</div>'
 
 
-BODIES = {"text": text_body, "code": code_body, "diagram": diagram_body}
+def image_body(visual: dict) -> str:
+    # A data URI keeps the slide self-contained, and an SVG loaded through
+    # <img> cannot run scripts or fetch anything.
+    src = Path(visual["image"]["source_path"])
+    data = base64.b64encode(src.read_bytes()).decode()
+    return (f'<div class="diagram"><img alt="" '
+            f'src="data:{IMAGE_TYPES[src.suffix.lower()]};base64,{data}"></div>')
+
+
+BODIES = {"text": text_body, "code": code_body, "diagram": diagram_body,
+          "image": image_body}
 
 
 def png_size(path: Path) -> tuple[int, int]:
