@@ -4,21 +4,43 @@ The bar the storyboard is written to and reviewed against.
 
 ## Audience and length
 
-- The viewer is the operator, who knows the domain. Use the fewest words that
-  land the point; skip definitions they already know.
-- Aim for 60-180 s in total. This is a soft target: run longer when the
-  brief needs it, and never cut content or raise a review note only to meet
-  it. When trimming, cut a beat before you shorten every beat.
+- The viewer is the operator, who knows the domain. Skip definitions they
+  already know.
+- Aim for 60-180 s in total. This is a soft target: run longer when the brief
+  needs it, and never cut content or raise a review note only to meet it. When
+  trimming, cut a beat before you shorten every beat.
 - One idea per beat: 1-2 spoken sentences over one visual.
+
+## Voice
+
+Talk the way you would explain it to a teammate at a whiteboard, not the way a
+design doc reads.
+
+- Use contractions, "you" and "we", and everyday verbs: "it hands the batch
+  off", not "the batch is dispatched".
+- Say the point first, in short sentences. Casual is not padded: use the fewest
+  words that land the point, with no warm-up lines, jokes, or "let's dive in".
+- Say what a thing does before you name it, so the beat lands for someone who
+  has not opened the file.
 
 ## Picking the visual
 
+Show a picture whenever one explains the idea. A viewer takes in a shape at a
+glance but reads code line by line, and the narration keeps moving while they
+do.
+
 | Kind      | Use when                          | Limits                      |
 | --------- | --------------------------------- | --------------------------- |
-| `code`    | the point lives in specific lines | at most 12 lines per beat   |
-| `diagram` | structure, flow, or ownership     | at most ~10 nodes           |
+| `diagram` | structure, flow, or state changes | at most ~10 nodes           |
+| `image`   | charts, timelines, screenshots    | one idea per image          |
+| `code`    | the exact lines are the point     | at most 12 lines per beat   |
 | `text`    | a claim with no better picture    | at most 4 bullets, ~8 words |
 
+- Code is the point when the viewer has to see the lines themselves: the one
+  condition behind a bug, a signature callers type, a config value. Test every
+  code beat: name the highlighted line its narration points at and what the
+  viewer reads there. When the narration only says what the code does, no such
+  line exists, so draw it as a diagram or image instead.
 - Highlight exactly what the narration names: `highlight` lines for code, a
   coloured `color`/`penwidth`/`fontcolor` on the focus node or edge for diagrams
   (`#4fc1ff` matches the slide accent).
@@ -26,6 +48,13 @@ The bar the storyboard is written to and reviewed against.
   their bearings; change the picture only when the idea changes.
 - Code beats cite `source_path` plus a line range; the renderer quotes the file,
   so never paste code into the storyboard.
+- Image beats cite `source_path`, an absolute `.png`, `.jpg`, `.gif`, or `.svg`
+  file. Use one from the sources when it shows the point, such as a screenshot
+  or a figure. Otherwise draw an SVG for what graphviz draws badly: bar charts
+  of timings, timelines, byte or memory layouts, before and after side by side.
+- A drawn SVG fills the space under a one-line title with a `0 0 1640 680`
+  viewBox. Keep the background transparent, text `#e6e6e6` in DejaVu Sans at
+  32px or larger, lines `#9aa0a6`, and the focus in `#4fc1ff`.
 
 ## Narration that the voice can say
 
@@ -42,6 +71,6 @@ they are said:
 
 All-caps acronyms (`PADB`, `XID`) are spelled letter by letter and need no
 change. All-caps terms said as words (`VARCHAR` as "var char") are fixed by
-`PRONUNCIATIONS` in `scripts/voice.py`; write them as is and add new ones
-there. The subtitles show the narration as written, and the slide carries the
-real spelling.
+`PRONUNCIATIONS` in `scripts/voice.py`; write them as is and add new ones there.
+The subtitles show the narration as written, and the slide carries the real
+spelling.

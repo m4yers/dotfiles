@@ -55,12 +55,16 @@ Revision round: close the notes below on the previous storyboard.
    in parallel. For code beats, note exact absolute paths and line ranges.
 3. Write the storyboard to the bar above, with `slug` set to
    `{{ input.slug }}` and beat ids unique across scenes.
+4. Run the code test from the bar on every code beat before you check the
+   file, and redraw each beat that fails it as a diagram or image.
 {% endif %}
 
 ## Output
 
-Write the storyboard JSON to `/tmp/{{ input.slug }}-storyboard.json` and
-check it; fix and re-run until it exits 0:
+Write any SVG you draw for an image beat to
+`/tmp/{{ input.slug }}-<beat id>.svg`. Write the storyboard JSON to
+`/tmp/{{ input.slug }}-storyboard.json` and check it; fix and re-run until it
+exits 0:
 
 ```bash
 python3 ~/.kiro/skills/home/cinema/scripts/storyboard_check.py \
