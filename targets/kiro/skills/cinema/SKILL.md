@@ -95,10 +95,10 @@ narrated video saved under `~/.kiro-cinema/`.
 
 A batch with exactly one agent task runs inline: `fs_read` its
 `prompt_path`, follow it, and write the output with the `output init` /
-`output add` commands it gives. Otherwise dispatch each entry via the
-`subagent` MCP tool with `role: trusted` (grants file-read/write access),
-all in one `stages` array with no `depends_on`, with a prompt telling the
-sub-agent to `fs_read` the `prompt_path` and follow it.
+`output add` commands it gives. Otherwise dispatch each entry to the
+`trusted-opus` sub-agent (file read/write and shell), all entries in
+parallel, with a prompt telling the sub-agent to `fs_read` the
+`prompt_path` and follow it.
 
 When a sub-agent returns, `fs_read` its `output_path`. Empty or missing:
 re-dispatch it once, then report BLOCKED with the task address and its
