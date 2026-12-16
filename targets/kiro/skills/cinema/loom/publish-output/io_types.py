@@ -1,15 +1,16 @@
-# generated from io.yaml v1 by $LOOM task io-python — do not edit
+# generated from io.yaml v2 by $LOOM task io-python — do not edit
 from dataclasses import dataclass
 from typing import ClassVar
 
 
 @dataclass
 class PublishOutputInput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     video_path: str
     check: dict
     verdict: str
     notes: list
+    storyboard: dict
     out_path: str
 
     @classmethod
@@ -19,6 +20,7 @@ class PublishOutputInput:
             check=d["check"],
             verdict=d["verdict"],
             notes=d["notes"],
+            storyboard=d["storyboard"],
             out_path=d["out_path"],
         )
 
@@ -28,17 +30,19 @@ class PublishOutputInput:
         out["check"] = self.check
         out["verdict"] = self.verdict
         out["notes"] = self.notes
+        out["storyboard"] = self.storyboard
         out["out_path"] = self.out_path
         return out
 
 
 @dataclass
 class PublishOutputOutput:
-    VERSION: ClassVar[int] = 1
+    VERSION: ClassVar[int] = 2
     status: str
     video_path: str
     duration_s: float
     open_notes: list
+    pronunciations: dict
 
     @classmethod
     def from_dict(cls, d: dict) -> "PublishOutputOutput":
@@ -47,6 +51,7 @@ class PublishOutputOutput:
             video_path=d["video_path"],
             duration_s=d["duration_s"],
             open_notes=d["open_notes"],
+            pronunciations=d["pronunciations"],
         )
 
     def to_dict(self) -> dict:
@@ -55,4 +60,5 @@ class PublishOutputOutput:
         out["video_path"] = self.video_path
         out["duration_s"] = self.duration_s
         out["open_notes"] = self.open_notes
+        out["pronunciations"] = self.pronunciations
         return out

@@ -9,12 +9,16 @@ Tests: test_storyboard_check.py.
 from __future__ import annotations
 
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 # 12 lines at 34 px with 1.45 line height fill the slide below the title.
 MAX_CODE_LINES = 12
+# Kokoro's inline pronunciation, [word](/phonemes/), for a word it cannot
+# say; group 1 is the written word, group 2 the phonemes.
+MARKUP_RE = re.compile(r"\[([^\]]+)\]\(/([^/)]+)/\)")
 # File suffix -> MIME type for the data URI render.py embeds in the slide.
 IMAGE_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
                ".gif": "image/gif", ".svg": "image/svg+xml"}

@@ -70,7 +70,9 @@ they are said:
 | `concat`   | `con cat`        |
 
 All-caps acronyms (`PADB`, `XID`) are spelled letter by letter and need no
-change. All-caps terms said as words (`VARCHAR` as "var char") are fixed by
-`PRONUNCIATIONS` in `scripts/voice.py`; write them as is and add new ones there.
-The subtitles show the narration as written, and the slide carries the real
-spelling.
+change. Words in `PRONUNCIATIONS` in `scripts/voice.py` (`VARCHAR` as "var
+char") are said right as written. Every other word the voice cannot say is
+listed by `voice.py --check`; mark each up as `[Kiro](/kˈi ɹˈO/)`, with the
+phonemes `voice.py --phonemes 'key row'` prints for a respelling. The subtitles
+show the narration as written, so a marked-up word keeps its real spelling, and
+the run reports it so the operator can add it to `PRONUNCIATIONS`.

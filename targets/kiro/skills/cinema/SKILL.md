@@ -85,8 +85,8 @@ narrated video saved under `~/.kiro-cinema/`.
    Pass: it prints `ok`, then the `runtime next` result. Non-zero exit
    before `ok`: BLOCKED with the task's `schema-error.yaml`.
 5. Set tiling activity to Done, then read `publish-output`'s
-   `output.yaml` and report its `status`, `video_path`, `duration_s`, and
-   `open_notes` per `## Completion`:
+   `output.yaml` and report its `status`, `video_path`, `duration_s`,
+   `open_notes`, and `pronunciations` per `## Completion`:
    ```bash
    $CINE_TILING activity set "cinema(<slug>): Done"
    ```
@@ -131,3 +131,7 @@ After 3 checks with no output, report BLOCKED with the task address and the
 |                      | failed on the last round and nothing was copied            |
 | `NEEDS_CONTEXT`      | No subject in the invocation or the conversation, or       |
 |                      | `runtime init` rejected the parameters                     |
+
+With any status, a non-empty `pronunciations` lists words Kokoro could not say.
+Print each one and suggest adding it to `PRONUNCIATIONS` in `scripts/voice.py`
+as a `"<word>": "<phonemes>",` line, so later films say it without markup.

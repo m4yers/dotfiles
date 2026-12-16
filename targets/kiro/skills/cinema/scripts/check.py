@@ -31,6 +31,8 @@ import yaml
 from faster_whisper import WhisperModel
 from PIL import Image, ImageDraw, ImageFont
 
+from storyboard_check import MARKUP_RE
+
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 # 0.25 s: AAC priming plus concat rounding measured under 0.1 s.
 DURATION_TOLERANCE_S = 0.25
@@ -63,16 +65,17 @@ def probe(video: str) -> tuple[float, bool, str]:
 
 
 def words(text: str) -> list[str]:
+    text = MARKUP_RE.sub(r"\1", text)  # compare the written word, not its phonemes
     return re.sub(r"[^a-z0-9' ]", " ", text.lower()).split()
 
 
-def transcribe(video: str, work: Path) -> str:
+def transcribe(video: str, work: Path, hotwords: str | None) -> str:
     wav = work / "check16k.wav"
     subprocess.run([FF, "-y", "-loglevel", "error", "-i", video, "-vn", "-ac", "1",
                     "-ar", "16000", str(wav)], check=True)
     model = WhisperModel("base.en", device="cpu", compute_type="int8",
                          cpu_threads=WHISPER_THREADS)
-    segments, _ = model.transcribe(str(wav))
+    segments, _ = model.transcribe(str(wav), hotwords=hotwords)
     return " ".join(s.text.strip() for s in segments)
 
 
@@ -121,7 +124,8 @@ def main(inp_path: str, out_path: str) -> None:
     work = Path.cwd().resolve()
     duration, streams_ok, streams = probe(video)
     narration = " ".join(b["narration"] for s in doc["storyboard"]["scenes"] for b in s["beats"])
-    transcript = transcribe(video, work)
+    transcript = transcribe(video, work, " ".join(w for w, _ in MARKUP_RE.findall(narration))
+                            or None)  # Whisper spells marked-up words as written
     ratio = round(difflib.SequenceMatcher(None, words(narration), words(transcript)).ratio(), 3)
     findings = []
     if not streams_ok:
@@ -132,8 +136,8 @@ def main(inp_path: str, out_path: str) -> None:
         findings.append(f"transcript matches narration at {ratio} (< {SOFT_RATIO})")
     for bt in doc["beat_times"]:
         if bt["unspoken"]:
-            findings.append(f"{bt['beat_id']}: Kokoro skipped {bt['unspoken']}; respell them "
-                            "as pronounced")
+            findings.append(f"{bt['beat_id']}: Kokoro skipped {bt['unspoken']}; mark them "
+                            "up as [word](/phonemes/) with voice.py --phonemes")
     check = {
         "hard_ok": streams_ok and abs(duration - expected) <= DURATION_TOLERANCE_S
                    and ratio >= HARD_RATIO,

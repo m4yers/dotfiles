@@ -22,6 +22,8 @@
 """Voice every storyboard beat with Kokoro, offline after the first run.
 
 Usage: voice.py <input.yaml> <output.yaml>   (cwd = task workdir)
+       voice.py --check <storyboard.json>    list words Kokoro cannot say
+       voice.py --phonemes <text>            phonemes for a markup fix
 
 input.yaml:  {storyboard: <schemas/storyboard.yaml>}
 output.yaml: {beats: <schemas/voice-beats.yaml>}
@@ -45,6 +47,7 @@ import yaml
 from kokoro import KPipeline
 
 VOICE = "af_nova"  # operator's choice
+REPO = "hexgrad/Kokoro-82M"
 RATE = 24000  # Kokoro's fixed output sample rate
 # 0.9x Kokoro's default rate reads as deliberate without dragging.
 SPEED = 0.95
@@ -71,12 +74,50 @@ PRONUNCIATIONS = {
     "segfaults": "sˈɛɡfˌɔlts",
     "segfaulted": "sˈɛɡfˌɔltəd",
     "nullable": "nˈʌləbəl",
+    "Fasma": "fˈæzmə",
+    "json": "ʤˈAsᵊn",
+    "Json": "ʤˈAsᵊn",
+    "tuple": "tˈupᵊl",
+    "serializer": "sˈɪɹiəlˌIzəɹ",
+    "serializer's": "sˈɪɹiəlˌIzəɹz",
+    "Gerrit": "ʤˈɛɹɪt",
+    "Postgres": "pˈOst ɡɹˈɛs",
+    "varbyte": "vˈɑɹ bˈIt",
 }
-PRONOUNCE_RE = re.compile(r"\b(" + "|".join(PRONUNCIATIONS) + r")\b")
+# Longest first, so "serializer's" wins over its prefix "serializer".
+PRONOUNCE_RE = re.compile(r"\b(" + "|".join(sorted(PRONUNCIATIONS, key=len, reverse=True))
+                          + r")\b")
 
 
 def pronounce(text: str) -> str:
     return PRONOUNCE_RE.sub(lambda m: f"[{m[1]}](/{PRONUNCIATIONS[m[1]]}/)", text)
+
+
+def skipped(tok) -> bool:
+    """A word Kokoro has no phonemes for, so it voices nothing."""
+    return not tok.phonemes and any(c.isalnum() for c in tok.text)
+
+
+def check(board_path: str) -> int:
+    board = yaml.safe_load(Path(board_path).read_text())  # JSON is YAML
+    g2p = KPipeline(lang_code="a", repo_id=REPO, model=False).g2p
+    found = [(b["id"], t.text) for s in board["scenes"] for b in s["beats"]
+             for t in g2p(pronounce(b["narration"]))[1] if skipped(t)]
+    for beat_id, word in found:
+        print(f"{beat_id}: Kokoro cannot say {word!r}")
+    if found:
+        print("Fix each in the narration as [word](/phonemes/), with phonemes from "
+              "`voice.py --phonemes '<respelling>'`, and suggest the operator adds "
+              "the word to PRONUNCIATIONS in scripts/voice.py.")
+    return 1 if found else 0
+
+
+def phonemes(text: str) -> str:
+    ps, tokens = KPipeline(lang_code="a", repo_id=REPO, model=False).g2p(text)
+    bad = [t.text for t in tokens if skipped(t)]
+    if bad:
+        sys.exit(f"voice: Kokoro cannot say {bad} either; try another respelling")
+    return ps
 
 
 def speak(pipe: KPipeline, text: str) -> tuple[np.ndarray, list[dict], list[str]]:
@@ -91,7 +132,7 @@ def speak(pipe: KPipeline, text: str) -> tuple[np.ndarray, list[dict], list[str]
         toks = result.tokens or []
         for i, tok in enumerate(toks):
             if not tok.phonemes:
-                if any(c.isalnum() for c in tok.text):
+                if skipped(tok):
                     unspoken.append(tok.text)
                 continue
             if not any(c.isalnum() for c in tok.text):
@@ -117,7 +158,7 @@ def main(inp_path: str, out_path: str) -> None:
     beats = [b for s in board["scenes"] for b in s["beats"]]
     audio_dir = Path.cwd().resolve() / "audio"
     audio_dir.mkdir(exist_ok=True)
-    pipe = KPipeline(lang_code="a", repo_id="hexgrad/Kokoro-82M")
+    pipe = KPipeline(lang_code="a", repo_id=REPO)
     out = []
     for i, beat in enumerate(beats):
         audio, words, unspoken = speak(pipe, beat["narration"])
@@ -132,4 +173,9 @@ def main(inp_path: str, out_path: str) -> None:
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    if sys.argv[1] == "--check":
+        sys.exit(check(sys.argv[2]))
+    elif sys.argv[1] == "--phonemes":
+        print(phonemes(sys.argv[2]))
+    else:
+        main(*sys.argv[1:3])

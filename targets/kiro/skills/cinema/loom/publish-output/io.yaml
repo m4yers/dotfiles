@@ -1,4 +1,4 @@
-version: 1
+version: 2
 input:
   type: object
   additionalProperties: false
@@ -11,8 +11,10 @@ input:
       enum: [pass, revise]
     notes:
       $ref: ../../schemas/notes.yaml
+    storyboard:
+      $ref: ../../schemas/storyboard.yaml
     out_path: {type: string}
-  required: [video_path, check, verdict, notes, out_path]
+  required: [video_path, check, verdict, notes, storyboard, out_path]
 output:
   type: object
   additionalProperties: false
@@ -28,4 +30,11 @@ output:
       type: array
       items: {type: string}
       description: review notes and check findings still open
-  required: [status, video_path, duration_s, open_notes]
+    pronunciations:
+      type: object
+      additionalProperties: {type: string}
+      description: >-
+        words Kokoro could not say, mapped to the phonemes the narration
+        marked them up with; candidates for PRONUNCIATIONS in scripts/voice.py;
+        {} when none
+  required: [status, video_path, duration_s, open_notes, pronunciations]

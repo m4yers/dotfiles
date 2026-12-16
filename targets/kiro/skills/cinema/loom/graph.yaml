@@ -88,7 +88,7 @@ tasks:
     storyboard: ${task:story-write:storyboard}
 - id: publish-output
   kind: tool
-  version: 1
+  version: 2
   depends_on_all:
   - ingest-input
   - video-latch
@@ -97,6 +97,7 @@ tasks:
     check: ${task:video-latch:check}
     verdict: ${task:video-latch:verdict}
     notes: ${task:video-latch:notes}
+    storyboard: ${task:video-latch:storyboard}
     out_path: ${task:ingest-input:out_path}
 latches:
 # 3 rounds: a first cut plus two revisions; notes that two revisions did

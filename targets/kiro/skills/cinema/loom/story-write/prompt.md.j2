@@ -71,6 +71,14 @@ python3 ~/.kiro/skills/home/cinema/scripts/storyboard_check.py \
     /tmp/{{ input.slug }}-storyboard.json
 ```
 
+List the words the voice cannot say, mark each one up per the bar above, and
+re-run until it exits 0:
+
+```bash
+uv run --quiet --script ~/.kiro/skills/home/cinema/scripts/voice.py \
+    --check /tmp/{{ input.slug }}-storyboard.json
+```
+
 Then write the output:
 
 ```bash
