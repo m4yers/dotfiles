@@ -1,4 +1,4 @@
-"""Tests for storyboard_check.py image beats, run through its CLI.
+"""Tests for storyboard_check.py image and diagram beats, run through its CLI.
 
     python3 -m unittest discover -s ~/.kiro/skills/home/cinema/scripts \
         -p test_storyboard_check.py
@@ -70,6 +70,34 @@ class ImageBeatTest(unittest.TestCase):
         code, out = self.check({"source_path": self.file("a.svg", SVG[:-2])})
         self.assertEqual(code, 1)
         self.assertIn("not well-formed SVG", out)
+
+
+class DiagramBeatTest(unittest.TestCase):
+    def check(self, dot):
+        board = {"title": "t", "slug": "t", "scenes": [{"id": "s", "beats": [
+            {"id": "graph", "narration": "n",
+             "visual": {"kind": "diagram", "title": "t", "dot": dot}}]}]}
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as f:
+            json.dump(board, f)
+            f.flush()
+            run = subprocess.run([sys.executable, str(CHECK), f.name],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                 universal_newlines=True)
+        return run.returncode, run.stdout
+
+    def test_valid_dot_passes(self):
+        self.assertEqual(self.check('digraph G { a [label="x"]; a -> b; }'), (0, "\n"))
+
+    def test_unescaped_quote_in_label_fails(self):
+        code, out = self.check('digraph G { a [label="say "hi""]; }')
+        self.assertEqual(code, 1)
+        self.assertIn("graph: dot cannot draw the diagram", out)
+        self.assertIn("syntax error", out)
+
+    def test_empty_dot_fails(self):
+        code, out = self.check("  ")
+        self.assertEqual(code, 1)
+        self.assertIn("graph: diagram beat has no dot source", out)
 
 
 if __name__ == "__main__":

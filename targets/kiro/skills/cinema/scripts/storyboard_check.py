@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -33,6 +34,15 @@ def svg_root_ok(path: Path) -> bool:
         return False
 
 
+def dot_error(dot: str) -> str:
+    """dot's error when it cannot draw 'dot' as SVG, else ''. dot exits 0 on a
+    syntax error and prints no SVG, so the output is what tells."""
+    run = subprocess.run(["dot", "-Tsvg"], input=dot, capture_output=True, text=True)
+    if "<svg" in run.stdout:
+        return ""
+    return run.stderr.strip() or f"dot exited {run.returncode} with no SVG"
+
+
 def problems(board: dict) -> list:
     out, seen = [], set()
     for scene in board.get("scenes", []):
@@ -50,8 +60,13 @@ def problems(board: dict) -> list:
                 span = code.get("end_line", 0) - code.get("start_line", 1) + 1
                 if span < 1 or span > MAX_CODE_LINES:
                     out.append(f"{bid}: code spans {span} lines; use 1-{MAX_CODE_LINES}")
-            elif kind == "diagram" and not (visual.get("dot") or "").strip():
-                out.append(f"{bid}: diagram beat has no dot source")
+            elif kind == "diagram":
+                dot = (visual.get("dot") or "").strip()
+                error = dot_error(dot) if dot else ""
+                if not dot:
+                    out.append(f"{bid}: diagram beat has no dot source")
+                elif error:
+                    out.append(f"{bid}: dot cannot draw the diagram: {error}")
             elif kind == "image":
                 src = Path((visual.get("image") or {}).get("source_path", ""))
                 if not src.is_absolute() or not src.is_file():
