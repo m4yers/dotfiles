@@ -1,13 +1,13 @@
 ---
-name: reel
+name: cinema
 type: workflow
-description: Renders a narrated reel of code, architecture, or an idea with timed slides, offline voice, and karaoke subtitles. Use when the user says "reel", "make a reel", "reel this".
+description: Renders a narrated film of code, architecture, or an idea with timed slides, offline voice, and karaoke subtitles. Use when the user says "cinema", "make a film", "film this".
 ---
 
-# Reel
+# Cinema
 
 Explains code, architecture, a feature, or an idea to the operator as a short
-narrated video saved under `~/.kiro-reels/`.
+narrated video saved under `~/.kiro-cinema/`.
 
 ## Parameters
 
@@ -39,23 +39,23 @@ narrated video saved under `~/.kiro-reels/`.
 
 1. Set tiling activity:
    ```bash
-   REEL_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
-   $REEL_TILING activity set "reel(<slug>): Ingest"
+   CINE_TILING=~/.kiro/skills/home/tiling/scripts/run-ttm.sh
+   $CINE_TILING activity set "cinema(<slug>): Ingest"
    ```
 2. Set up aliases, caller state, and the tiling layout:
    ```bash
-   REEL_SKILLS=~/.kiro/skills
-   REEL_ROOT=$REEL_SKILLS/home/reel
-   REEL_LOOM=$REEL_SKILLS/home/loomv2/scripts/loom.sh
-   REEL_SUBJECT='<one line: what to explain>'
-   REEL_BRIEF='<what the conversation established, or empty>'
-   eval "$($REEL_TILING layout build)"
+   CINE_SKILLS=~/.kiro/skills
+   CINE_ROOT=$CINE_SKILLS/home/cinema
+   CINE_LOOM=$CINE_SKILLS/home/loomv2/scripts/loom.sh
+   CINE_SUBJECT='<one line: what to explain>'
+   CINE_BRIEF='<what the conversation established, or empty>'
+   eval "$($CINE_TILING layout build)"
    ```
-3. Init the run (auto workdir under `/tmp/reel/`):
+3. Init the run (auto workdir under `/tmp/cinema/`):
    ```bash
-   REEL_WD=$($REEL_LOOM runtime init \
-       --loom-root "$REEL_ROOT/loom" \
-       --set subject="$REEL_SUBJECT" --set brief="$REEL_BRIEF" \
+   CINE_WD=$($CINE_LOOM runtime init \
+       --loom-root "$CINE_ROOT/loom" \
+       --set subject="$CINE_SUBJECT" --set brief="$CINE_BRIEF" \
        --set 'sources[]=<abs path>')
    ```
 4. If `runtime init` fails: NEEDS_CONTEXT. On success: proceed to Step 2.
@@ -64,11 +64,11 @@ narrated video saved under `~/.kiro-reels/`.
 
 1. Set tiling activity:
    ```bash
-   $REEL_TILING activity set "reel(<slug>): Drive the loop"
+   $CINE_TILING activity set "cinema(<slug>): Drive the loop"
    ```
 2. Advance the graph; tool tasks run inside this call:
    ```bash
-   $REEL_LOOM runtime next "$REEL_WD"
+   $CINE_LOOM runtime next "$CINE_WD"
    ```
    Non-zero exit: BLOCKED, stderr carries `{failed_task, error_path}`.
    `done: true`: go to sub-step 5.
@@ -79,8 +79,8 @@ narrated video saved under `~/.kiro-reels/`.
    command; an inline task appends this to its `output add` with `&&`.
    This is sub-step 2 again:
    ```bash
-   $REEL_LOOM runtime complete "$REEL_WD" <task-address> && \
-       $REEL_LOOM runtime next "$REEL_WD"
+   $CINE_LOOM runtime complete "$CINE_WD" <task-address> && \
+       $CINE_LOOM runtime next "$CINE_WD"
    ```
    Pass: it prints `ok`, then the `runtime next` result. Non-zero exit
    before `ok`: BLOCKED with the task's `schema-error.yaml`.
@@ -88,7 +88,7 @@ narrated video saved under `~/.kiro-reels/`.
    `output.yaml` and report its `status`, `video_path`, `duration_s`, and
    `open_notes` per `## Completion`:
    ```bash
-   $REEL_TILING activity set "reel(<slug>): Done"
+   $CINE_TILING activity set "cinema(<slug>): Done"
    ```
 
 ## Helper: Dispatch agent task
@@ -119,7 +119,7 @@ After 3 checks with no output, report BLOCKED with the task address and the
 | Status               | Criteria                                                   |
 |----------------------|------------------------------------------------------------|
 | `DONE`               | `publish-output` status `DONE`: the mp4 in                 |
-|                      | `~/.kiro-reels/` explains the subject per the brief,      |
+|                      | `~/.kiro-cinema/` explains the subject per the brief,      |
 |                      | judged by the subject-aware review pass on top of the hard |
 |                      | checks; report its path and duration                       |
 | `DONE_WITH_CONCERNS` | `publish-output` status `DONE_WITH_CONCERNS`: mp4 copied   |
