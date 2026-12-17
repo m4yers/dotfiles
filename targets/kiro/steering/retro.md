@@ -39,36 +39,22 @@ rule below says (`retro-table.sh --decision applied`).
 When a lesson qualifies, first look for a code or environment fix that
 removes the issue next time: a lint rule, type, script, check, or directory
 rule. Fall back to skill/steering/prompt prose only when no check can
-enforce it, and say why in Why code. Write the item right away per How to
-write, then end the response with:
+enforce it, and say why in the item's `--detail`. Write the item right away
+per How to write, then end the response with the count line only. Do not
+draw a proposal table or ask "fix now?", because a table every round
+buries the reply; the queued item waits for the next `retro` run.
 
-```
----
-### 🌱 Retro proposal
-| Field         | Value                                      |
-| ------------- | ------------------------------------------ |
-| Learning      | <durable rule, one line>                   |
-| Target        | `<area> · <target>`                        |
-| Why code      | <why a check enforces it, or why it can't> |
-| Proposed fix  | <concrete diff or description>             |
-
-**→ fix now?** (otherwise it stays queued for retro)
-
-<count line: last stdout line of write-retro-item.py>
----
-```
-
-- **fix now**: apply the fix in this session. Code target: edit
-  `<project root>/<target>`, then run the lint/test commands from that
-  project's AGENTS.md or README; ask the user only when none exist. Prose
-  target: follow the `retro` skill's Apply Rules, including autochecks
-  for skills and `LINT_WIDTH` for steering and prompts. Then run
+- **fix now**: when the user asks to fix a queued item in this session,
+  apply the fix. Code target: edit `<project root>/<target>`, then run the
+  lint/test commands from that project's AGENTS.md or README; ask the user
+  only when none exist. Prose target: follow the `retro` skill's Apply
+  Rules, including autochecks for skills and `LINT_WIDTH` for steering and
+  prompts. Then run
   `~/.kiro/skills/home/retro/scripts/retro-table.sh --delete <key>
   --decision applied`, where `<key>` is the file stem of the path
   write-retro-item.py printed; add `--force-deferred` when the item
   targets the retro skill itself.
-- No answer or any other reply: the item stays pending for a later `retro`
-  run. One prompt per lesson; do not ask again.
+- Otherwise the item stays pending for a later `retro` run.
 
 ## How to write
 
