@@ -28,5 +28,5 @@ output:
     slug: {type: string}
     out_path:
       type: string
-      description: absolute, free ~/.kiro-cinema/<slug>.mp4 path
+      description: absolute, free ~/.kiro-cinema/<YYYYMMDD-HHMM>-<slug>.mp4 path
   required: [subject, brief, sources, slug, out_path]

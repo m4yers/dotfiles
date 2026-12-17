@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 import shutil
+from datetime import datetime
 from pathlib import Path
 
 from io_types import IngestInputInput, IngestInputOutput
@@ -31,9 +32,11 @@ def ingest_input(inp: IngestInputInput) -> IngestInputOutput:
     slug = re.sub(r"[^a-z0-9]+", "-", subject.lower()).strip("-")[:SLUG_MAX].strip("-")
     slug = slug or "film"
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    out, n = OUT_DIR / f"{slug}.mp4", 2
+    # A local-time prefix makes ~/.kiro-cinema sort by when a film was made.
+    stem = f"{datetime.now():%Y%m%d-%H%M}-{slug}"
+    out, n = OUT_DIR / f"{stem}.mp4", 2
     while out.exists():
-        out, n = OUT_DIR / f"{slug}-{n}.mp4", n + 1
+        out, n = OUT_DIR / f"{stem}-{n}.mp4", n + 1
     return IngestInputOutput(subject=subject, brief=(inp.brief or "").strip(),
                              sources=[str(s) for s in sources], slug=slug,
                              out_path=str(out))
