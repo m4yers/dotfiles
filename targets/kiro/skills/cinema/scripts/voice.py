@@ -83,6 +83,8 @@ PRONUNCIATIONS = {
     "Gerrit": "ʤˈɛɹɪt",
     "Postgres": "pˈOst ɡɹˈɛs",
     "varbyte": "vˈɑɹ bˈIt",
+    "bitmask": "bˈɪt mˈæsk",
+    "codegen": "kˈOd ʤˈɛn",
 }
 # Longest first, so "serializer's" wins over its prefix "serializer".
 PRONOUNCE_RE = re.compile(r"\b(" + "|".join(sorted(PRONUNCIATIONS, key=len, reverse=True))
