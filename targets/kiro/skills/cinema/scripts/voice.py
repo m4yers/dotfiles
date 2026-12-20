@@ -3,7 +3,7 @@
 # dependencies = [
 #   "kokoro>=0.9.4",
 #   "soundfile",
-#   "torch",
+#   "torch<2.16",  # 2.16 drops torch.jit.script, which spacy-curated-transformers (via misaki) calls on import
 #   "pyyaml",
 #   "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
 # ]
