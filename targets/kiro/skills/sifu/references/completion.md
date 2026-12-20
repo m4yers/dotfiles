@@ -1,7 +1,7 @@
 # Completion Status
 
 **Code:** CMP
-**Applies:** always
+**Applies:** type:interface, type:tool, type:workflow, type:flow, type:reference
 
 Terminal states every skill reports. Supplements `authoring.md`. Skills with
 `type: principle` or `type: prompt` are exempt from every rule here, because a
