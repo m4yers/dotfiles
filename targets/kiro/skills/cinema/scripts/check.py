@@ -32,6 +32,7 @@ from faster_whisper import WhisperModel
 from PIL import Image, ImageDraw, ImageFont
 
 from storyboard_check import MARKUP_RE
+from assemble import FONTS_DIR
 
 FF = imageio_ffmpeg.get_ffmpeg_exe()
 # 0.25 s: AAC priming plus concat rounding measured under 0.1 s.
@@ -41,7 +42,7 @@ DURATION_TOLERANCE_S = 0.25
 HARD_RATIO, SOFT_RATIO = 0.6, 0.9
 # 12 thumbnails per sheet (4x3 at 640x360) keep each sheet one readable image.
 COLS, ROWS, TW, TH = 4, 3, 640, 360
-FONT = "/usr/share/fonts/dejavu/DejaVuSans-Bold.ttf"
+FONT = f"{FONTS_DIR}/DejaVuSans-Bold.ttf"
 # Slide content must end above the bottom 24 px; a pixel there brighter than
 # the #1e1e1e background by more than 40 levels (well past x264 noise) means
 # the slide overflowed and the page clipped it.

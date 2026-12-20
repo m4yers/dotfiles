@@ -33,7 +33,17 @@ FPS = 30
 CRF = "20"
 # 160 kb/s AAC: transparent for 24 kHz mono speech with headroom.
 AUDIO_BITRATE = "160k"
-FONTS_DIR = "/usr/share/fonts/dejavu"  # DejaVu Sans ships with the host
+def _fonts_dir() -> str:
+    """The first folder holding DejaVu Sans: the Linux host's, else macOS's
+    (brew install --cask font-dejavu puts it in ~/Library/Fonts)."""
+    for d in ("/usr/share/fonts/dejavu", Path.home() / "Library/Fonts", "/Library/Fonts"):
+        if (Path(d) / "DejaVuSans-Bold.ttf").is_file():
+            return str(d)
+    sys.exit("assemble: DejaVu Sans not found (Linux: /usr/share/fonts/dejavu; "
+             "macOS: brew install --cask font-dejavu)")
+
+
+FONTS_DIR = _fonts_dir()  # check.py reads its label font from here too
 # A subtitle line holds at most 7 words: one glance at 54 px across 1920 px.
 LINE_WORDS = 7
 # Clauses under 3 words join a neighbour so no word sits alone on screen.
