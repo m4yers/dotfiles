@@ -53,23 +53,20 @@ These hold whatever path the flow takes.
 3. The entire skill directory (SKILL.md + references/) MUST be read before
    proposing a skill change, because partial reads cause contradictions. The
    reads are independent; make all calls in parallel.
-4. Each target group MUST get one combined concrete change that covers all
-   of its findings, because separate edits to one file overlap and
-   contradict each other; present alternatives only when the user asks.
-5. Changes MUST NOT be written to any target until the user approves that
-   group, because an unapproved edit to a skill, steering or prompt changes
+4. Changes MUST NOT be written to any target until the user approves that
+   item, because an unapproved edit to a skill, steering or prompt changes
    every later session without consent.
-6. Items MUST be deleted only by the `key` from the latest `--list`, with
+5. Items MUST be deleted only by the `key` from the latest `--list`, with
    the decision recorded through `--decision`, because the Step 6 summary is
    built from that log.
-7. Before creating a skill or steering file, the user MUST confirm the
+6. Before creating a skill or steering file, the user MUST confirm the
    placement (broaden an overlapping skill; steering only for rules used in
    most conversations), because a new file adds routing or per-turn cost.
-8. Changes to skill files MUST follow the 80-char prose, aligned table and
+7. Changes to skill files MUST follow the 80-char prose, aligned table and
    single-line frontmatter rules of the sifu style guide in
    `~/.kiro/skills/home/sifu/references/style.md`, because the lint in
    Step 5 rejects anything else.
-9. The flow MUST stop after 3 failed apply attempts and report status
+8. The flow MUST stop after 3 failed apply attempts and report status
    `BLOCKED` with what was tried, because further retries of a failing
    apply or lint fix loop without progress.
 
@@ -116,7 +113,7 @@ On completion: proceed to Step 3.
 
 ### Step 3: Dashboard
 
-Goal: show the actionable target groups and let the user pick one.
+Goal: show the actionable items and let the user pick one.
 
 1. Count the actionable findings:
 
@@ -133,44 +130,43 @@ Goal: show the actionable target groups and let the user pick one.
    $RETRO_TABLE --dir <folder>
    ```
 
-3. Show the script output unchanged, then append the prompt below.
+3. Show the script output unchanged and outside a code block, so the
+   markdown table renders, then append the prompt below.
 
    ```
-   → Pick a group (G<n>) to start, or "all" to go through each
+   → Pick an item (1-<N>) to start, or "all" to go through them in order
    ```
 
 4. STOP and wait for the user.
 
 On completion: proceed to Step 4.
 
-### Step 4: Propose One Group
+### Step 4: Propose One Item
 
-Goal: get an apply, skip or drop decision for the selected target group.
+Goal: get an apply or skip decision for the selected item.
 
-1. Read the group's target once, per Invariant 3; for a code group read
-   the item's `target_path` from `--list` and nearby files. The reads are
-   independent; make all calls in parallel.
-2. Ultrathink over all of the group's findings to form one combined change.
-3. Show the change in the block below and ask **apply / skip / drop #N?**
+1. Read the item's target, per Invariant 3; for a code item read its
+   `target_path` from `--list` and nearby files. The reads are independent;
+   make all calls in parallel.
+2. Ultrathink over the finding to form one concrete change.
+3. Show the change in the block below and ask **apply / skip?**
 
    ```
-   ## [G<n>] <area>: <target>
+   ## [<N>] <area>/<action>: <target> (<severity>)
    **Path:** ~/.kiro/skills/<ns>/<skill-name>/SKILL.md  (code: <target_path>)
-   - [#N] <title> (<action>, <severity>) — <evidence>
-   - [#M] <title> (<action>, <severity>) — <evidence>
-   **Proposed change:** <one combined diff covering every finding above>
+   **Finding:** <title> — <evidence>
+   **Proposed change:** <one diff covering the finding>
    ```
 
 4. STOP and wait for the user.
 
 On completion: proceed to Step 5.
 
-### Step 5: Apply One Group
+### Step 5: Apply One Item
 
-Goal: write the approved change and record the group's decisions.
+Goal: write the approved change and record the item's decision.
 
-1. On apply, make the combined change in one edit per [Rules](#rules),
-   leaving out any dropped findings.
+1. On apply, make the change in one edit per [Rules](#rules).
 
 2. On apply, run the lint matching the target kind. Skill:
 
@@ -192,13 +188,11 @@ Goal: write the approved change and record the group's decisions.
 
 4. Rerun the lint from sub-step 2 until its pass criteria hold.
 
-5. Delete the group's items by key from the latest `--list`, one call per
-   decision. Dropped findings are `skipped` unless the user asks to keep
-   them pending:
+5. Delete the item by its key from the latest `--list`: `applied` after an
+   apply, `skipped` after a skip unless the user asks to keep it pending:
 
    ```bash
-   $RETRO_TABLE --dir <folder> --delete <key> [<key> ...] \
-       --decision <applied|skipped>
+   $RETRO_TABLE --dir <folder> --delete <key> --decision <applied|skipped>
    ```
 
 6. Re-display the dashboard with `$RETRO_TABLE --dir <folder>`; it also
@@ -206,7 +200,7 @@ Goal: write the approved change and record the group's decisions.
 
 7. STOP and wait for the next pick, then re-enter Step 4.
 
-When no groups remain: proceed to Step 6.
+When no items remain: proceed to Step 6.
 
 ### Step 6: Summary & Cleanup
 
@@ -294,4 +288,4 @@ Goal: report every decision and confirm the pending folder is empty.
 | `NEEDS_CONTEXT`      | measure: an item names a skill or target that no longer exists;       |
 |                      | intent: the user must say where the learning belongs                  |
 
-- Stop after 3 failed apply attempts and report `BLOCKED` per Invariant 9.
+- Stop after 3 failed apply attempts and report `BLOCKED` per Invariant 8.

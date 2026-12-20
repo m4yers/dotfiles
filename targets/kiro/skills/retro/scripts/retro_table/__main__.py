@@ -1,21 +1,21 @@
 DOC = """Show, list, count, resolve, or delete pending retro items.
 
-Items are grouped by target: one group per (area, target), and an item with
-no target is a group of its own. Groups are ordered by their highest
-severity, then area, then target; items within a group by severity, action,
-then file name. The number N shown in the dashboard is the 1-based position
-in that order; --list and --path use the same numbering. --delete takes the
-stable item key (file stem) instead, so a stale number cannot delete the
-wrong item. Code items are labeled <basename(root)>/<target>. Items whose
-target is the retro skill, or code items whose root/target resolves inside
-the retro skill dir, are flagged deferred, because the running flow does not
-edit itself.
+Items are ordered by creation day, newest first, then by severity, then by
+creation time, newest first. The creation time is the item key (file stem)
+that write-retro-item.py writes as %Y%m%d-%H%M%S-%f; an item whose key holds
+no date sorts last. The number N shown in the dashboard is the 1-based
+position in that order; --list and --path use the same numbering. --delete
+takes the stable item key instead, so a stale number cannot delete the wrong
+item. Code items are labeled <basename(root)>/<target> in --summary. Items
+whose target is the retro skill, or code items whose root/target resolves
+inside the retro skill dir, are flagged deferred, because the running flow
+does not edit itself.
 
-Modes (default: colored dashboard table):
+Modes (default: markdown dashboard table, # | Date | Severity | Where |
+Finding, for the agent to show as-is in chat):
   --list          JSON array on stdout, one object per item:
                     id        int   dashboard number N
                     key       str   stable item key (file stem)
-                    group     int   dashboard group number G
                     path      str   absolute path of the JSON file
                     title     str
                     area      str   code|skill|steering|prompt ("unknown" if
@@ -52,19 +52,20 @@ explicitly is an error.
 Unreadable or malformed files are reported as "error: <file>: <reason>" on
 stderr, skipped, and make the script exit 1 after the requested output.
 
-The dashboard, notices, --summary, "deleted:" and "error:" lines are drawn
-with rich; --list, --count and --path print plain values for parsing.
+Notices, --summary, "deleted:" and "error:" lines are drawn with rich; the
+dashboard, --list, --count and --path print plain text.
+
+Tests: scripts/test_retro_table.py.
 """
 
 import argparse
 import json
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
-from rich import box
 from rich.console import Console
-from rich.table import Table
 from rich.text import Text
 
 # Off a TTY rich defaults to 80 columns, which wraps titles in agent output.
@@ -83,12 +84,12 @@ SKILL_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.realpath(__fil
 
 # Sort order: high first, medium second, low third; 9 = unknown severity sorts last
 SEVERITY_ORDER = {"high": 1, "medium": 2, "low": 3}
-SEVERITY_STYLE = {
-    "high": ("red", "●"),
-    "medium": ("yellow", "◐"),
-    "low": ("dim", "○"),
-}
-UNKNOWN_STYLE = ("", "?")
+# Item keys start with the creation time; write-retro-item.py writes them.
+KEY_TIME_FORMAT = "%Y%m%d-%H%M%S"
+KEY_TIME_LENGTH = len("YYYYmmdd-HHMMSS")
+DATE_SHOWN = "%b %d %H:%M"
+# The Where column keeps this many trailing path parts of a code target.
+WHERE_PATH_PARTS = 3
 
 
 def error(message):
@@ -110,7 +111,7 @@ def normalize_target(target):
 
 
 def label(item):
-    """Display and grouping label: <basename(root)>/<target> for code items."""
+    """--summary label: <basename(root)>/<target> for code items."""
     if item["area"] == "code" and item.get("target"):
         root = item.get("root") or ""
         return "{}/{}".format(os.path.basename(root.rstrip("/")), item["target"])
@@ -162,34 +163,35 @@ def load_items(pending):
             continue
         item["target_path"] = target_path(item)
         item["deferred"] = is_deferred(item)
+        item["created"] = created_at(item["key"])
         items.append(item)
-    return group_items(items), had_errors
+    return sort_items(items), had_errors
+
+
+def created_at(key):
+    try:
+        return datetime.strptime(key[:KEY_TIME_LENGTH], KEY_TIME_FORMAT)
+    except ValueError:
+        return None
 
 
 def severity_rank(item):
     return SEVERITY_ORDER.get(item["severity"], 9)
 
 
-def group_items(items):
-    """Group items by (area, target), order the groups, and number both."""
-    groups = {}
-    for item in items:
-        target = label(item)
-        key = (item["area"], target if target != "—" else item["path"])
-        groups.setdefault(key, []).append(item)
-    for members in groups.values():
-        members.sort(key=lambda r: (severity_rank(r), r["action"], r["path"]))
-    ordered = sorted(
-        groups.values(),
-        key=lambda m: (min(severity_rank(r) for r in m), m[0]["area"], label(m[0])),
-    )
-    result = []
-    for g, members in enumerate(ordered, 1):
-        for item in members:
-            item["group"] = g
-            item["id"] = len(result) + 1
-            result.append(item)
-    return result
+def order_key(item):
+    ts = item["created"]
+    if ts is None:
+        return (1, 0, severity_rank(item), 0.0, item["path"])
+    return (0, -ts.toordinal(), severity_rank(item), -ts.timestamp(), item["path"])
+
+
+def sort_items(items):
+    """Order items per DOC and number them from 1."""
+    items.sort(key=order_key)
+    for n, item in enumerate(items, 1):
+        item["id"] = n
+    return items
 
 
 def pick(items, n):
@@ -258,40 +260,47 @@ def summary(pending):
     log.unlink()
 
 
+def where(item):
+    """Where column: <project> · `<path tail>` for code, <area> · <target> else."""
+    if item["area"] == "code" and item["target"]:
+        project = os.path.basename((item["root"] or "").rstrip("/"))
+        parts = item["target"].strip("/").split("/")
+        tail = "/".join(parts[-WHERE_PATH_PARTS:])
+        text = "{} · `{}`".format(project, tail if len(parts) <= WHERE_PATH_PARTS
+                                  else "…/" + tail)
+    elif item["target"]:
+        text = "{} · {}".format(item["area"], normalize_target(item["target"]))
+    else:
+        text = item["area"]
+    return text + (" *(deferred)*" if item["deferred"] else "")
+
+
+def cell(text):
+    """Keep a value inside one markdown table cell."""
+    return str(text).replace("|", "\\|").replace("\n", " ")
+
+
 def print_table(items):
     if not items:
         out.print("No pending retro items.", style="dim")
         return
-    table = Table(box=box.SIMPLE_HEAD, header_style="bold", pad_edge=False)
-    table.add_column("#", no_wrap=True)
-    table.add_column("", no_wrap=True)
-    table.add_column("Area", no_wrap=True)
-    table.add_column("Action", no_wrap=True)
-    table.add_column("Target", no_wrap=True)
-    table.add_column("Finding", overflow="fold")
-    group = None
+    rows = [("#", "Date", "Severity", "Where", "Finding")]
     for item in items:
-        if item["group"] != group:
-            if group is not None:
-                table.add_section()
-            group = item["group"]
-            members = [r for r in items if r["group"] == group]
-            gstyle, _ = SEVERITY_STYLE.get(min(members, key=severity_rank)["severity"],
-                                           UNKNOWN_STYLE)
-            table.add_row(
-                Text("G{}".format(group)), "", Text(item["area"]), "",
-                Text(label(item)),
-                Text("({} items)".format(len(members))),
-                style="bold " + gstyle,
-            )
-        style, icon = SEVERITY_STYLE.get(item["severity"], UNKNOWN_STYLE)
-        finding = item["title"] + (" [deferred: edits retro]" if item["deferred"] else "")
-        table.add_row(
-            Text(str(item["id"])), icon, Text(item["area"]), Text(item["action"]),
-            Text(label(item)), Text(finding), style=style,
-        )
-    out.print(table)
+        ts = item["created"]
+        rows.append((str(item["id"]), ts.strftime(DATE_SHOWN) if ts else "—",
+                     item["severity"], where(item), item["title"]))
+    rows = [[cell(v) for v in row] for row in rows]
+    widths = [max(len(row[c]) for row in rows) for c in range(len(rows[0]))]
+
+    def line(values):
+        return "| " + " | ".join(v.ljust(w) for v, w in zip(values, widths)) + " |"
+
+    print(line(rows[0]))
+    print(line(["-" * w for w in widths]))
+    for row in rows[1:]:
+        print(line(row))
     if any(item["deferred"] for item in items):
+        print()
         out.print("Deferred items target the retro skill; apply them outside a retro.",
                   style="yellow")
 
@@ -334,7 +343,7 @@ def main():
 
     items, had_errors = load_items(args.dir)
     if args.list:
-        order = ("id", "key", "group", "path", "title", "area", "action", "severity",
+        order = ("id", "key", "path", "title", "area", "action", "severity",
                  "target", "target_path", "detail", "evidence", "root", "session", "deferred")
         print(json.dumps([{k: it[k] for k in order} for it in items], indent=2,
                          ensure_ascii=False))
