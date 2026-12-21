@@ -6,25 +6,36 @@ $KIRO_SESSION_ID, else a timestamp chosen on init (later commands
 without $KIRO_SESSION_ID use the newest session dir holding a plan.md
 and print its path to stderr).
 
-plan.md        todo list (todo skill) titled with the goal, one item per
-               playbook step; step edits go through todo.py directly
-decisions.tsv  columns: time, step, choice, why, reversible
+plan.md          todo list (todo skill) titled with the goal, one item per
+                 playbook step; step edits go through todo.py directly
+decisions.jsonl  one JSON object per decision: id (D1, D2, ...), time,
+                 step, choice, why, reversible, title, alts, impact (1-3),
+                 files, status (taken|overridden|superseded), replaces
+
+A decision with alternatives is reviewable: `decisions --report` lists it
+for the operator, who may override it after the work is done.
 
 Commands:
   path      print the plan path
   init      create plan.md from a playbook; a finished plan is replaced
   reroute   strike open steps, append another playbook's steps, log it
-  decide    log a decision against the current step
+  decide    log a decision against the current step; prints its id
   fail      log a failed attempt at the current step; exits 1 on the
             third failed attempt at that step
-  decisions print the decision log
+  decisions print the decision log; --report prints reviewable decisions
+            in lplan shape, most impact first
+  override  replace a decision with an alternative or the operator's own
+            choice and append rework steps to the plan (reopens it)
   brief     print a sub-agent prompt whose first line points at
             references/worker.md; every field is required, and
             --prior-report wraps a retry's prior report in a fenced block
             labelled as untrusted data
+
+Tests: test_plan.py next to this script.
 """
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -37,7 +48,14 @@ REALMS = os.path.join(SCRIPTS, "realms.py")
 TODO = os.path.join(os.path.dirname(os.path.dirname(SCRIPTS)),
                     "todo", "scripts", "todo.py")
 WORKER = os.path.join(os.path.dirname(SCRIPTS), "references", "worker.md")
-DECISION_COLUMNS = ["time", "step", "choice", "why", "reversible"]
+TAKEN, OVERRIDDEN, SUPERSEDED = "taken", "overridden", "superseded"
+IMPACTS = (1, 2, 3)
+# Reply grammar shown under the first --report of a run (lplan style).
+REPORT_GRAMMAR = """| Reply | Meaning |
+| --- | --- |
+| `accept` | Keeps every decision. |
+| `D3b` | Overrides D3 with its alternative B; the code is reworked. |
+| `D3: <text>` | Overrides D3 with your own choice; the code is reworked. |"""
 # todo.py exit code for "no open item"; see `todo.py help`.
 TODO_NO_CURRENT = 1
 # Failed attempts at one step before the run stops BLOCKED (SKILL.md Step 4).
@@ -165,23 +183,71 @@ def cmd_reroute(args):
 
 
 def decisions_path(path):
-    return os.path.join(os.path.dirname(path), "decisions.tsv")
+    return os.path.join(os.path.dirname(path), "decisions.jsonl")
 
 
-def log_decision(path, choice, why, reversible):
-    row = [time.strftime("%Y-%m-%dT%H:%M:%S"),
-           one_line(current_step(path) or "-"),
-           one_line(choice), one_line(why), "yes" if reversible else "no"]
+def read_decisions(path):
     log = decisions_path(path)
-    new_file = not os.path.exists(log)
-    with open(log, "a", encoding="utf-8") as f:
-        if new_file:
-            f.write("\t".join(DECISION_COLUMNS) + "\n")
-        f.write("\t".join(row) + "\n")
+    if not os.path.exists(log):
+        return []
+    with open(log, encoding="utf-8") as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def write_decisions(path, rows):
+    log = decisions_path(path)
+    tmp = log + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        for row in rows:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    os.replace(tmp, log)
+
+
+def number(decision_id):
+    return int(decision_id[1:])
+
+
+def find_decision(rows, decision_id):
+    for row in rows:
+        if row["id"].lower() == decision_id.lower():
+            return row
+    raise PlanError(f"no decision {decision_id}")
+
+
+def log_decision(path, choice, why, reversible, title=None, alts=(),
+                 impact=1, files=(), replaces=None, replaced_status=None):
+    """Append a decision; mark `replaces` with `replaced_status`. Return id."""
+    rows = read_decisions(path)
+    if replaces:
+        old = find_decision(rows, replaces)
+        if old["status"] != TAKEN:
+            raise PlanError(f"{old['id']} is already {old['status']}")
+        old["status"] = replaced_status
+        replaces = old["id"]
+    row = {"id": f"D{len(rows) + 1}",
+           "time": time.strftime("%Y-%m-%dT%H:%M:%S"),
+           "step": one_line(current_step(path) or "-"),
+           "choice": one_line(choice), "why": one_line(why),
+           "reversible": reversible,
+           "title": one_line(title) if title else None,
+           "alts": [one_line(a) for a in alts], "impact": impact,
+           "files": list(files), "status": TAKEN, "replaces": replaces}
+    rows.append(row)
+    write_decisions(path, rows)
+    return row["id"]
+
+
+def split_files(text):
+    return [f.strip() for f in (text or "").split(",") if f.strip()]
 
 
 def cmd_decide(args):
-    log_decision(existing_plan(), args.choice, args.why, not args.irreversible)
+    if args.alt and not args.title:
+        raise PlanError("decide: --alt needs --title, e.g. 'Why not redis?'")
+    print(log_decision(existing_plan(), args.choice, args.why,
+                       not args.irreversible, args.title, args.alt,
+                       args.impact, split_files(args.files),
+                       args.supersedes, SUPERSEDED))
 
 
 def cmd_fail(args):
@@ -190,27 +256,87 @@ def cmd_fail(args):
     if step is None:
         raise PlanError(f"{path}: no open step to fail")
     log_decision(path, FAILED_PREFIX + args.hypothesis, args.outcome, True)
-    with open(decisions_path(path), encoding="utf-8") as f:
-        rows = [line.split("\t") for line in f.read().splitlines()[1:]]
-    failed = sum(1 for r in rows
-                 if r[1] == one_line(step) and r[2].startswith(FAILED_PREFIX))
+    failed = sum(1 for r in read_decisions(path)
+                 if r["step"] == one_line(step)
+                 and r["choice"].startswith(FAILED_PREFIX))
     print(f"failed attempts at current step: {failed}/{MAX_FAILED_ATTEMPTS}")
     if failed >= MAX_FAILED_ATTEMPTS:
         raise PlanError(f"{failed} failed attempts at '{one_line(step)}'; "
                         "stop and report BLOCKED with what was tried")
 
 
+def letter(index):
+    return chr(ord("A") + index)
+
+
+def print_report(rows, after):
+    shown = [r for r in rows if r["alts"] and r["status"] == TAKEN
+             and number(r["id"]) > after]
+    shown.sort(key=lambda r: (-r["impact"], number(r["id"])))
+    if not shown:
+        print("(no reviewable decisions)")
+        return
+    for r in shown:
+        alts = " ".join(f"**{letter(i)})** {a}" for i, a in enumerate(r["alts"]))
+        print(f"- **{r['id']}.** {r['choice']}")
+        print(f"  - *{r['title']}* {r['why']}")
+        print(f"  - Alternatives: {alts}")
+    print()
+    if after == 0:
+        print(REPORT_GRAMMAR)
+
+
 def cmd_decisions(args):
-    log = decisions_path(existing_plan())
-    if not os.path.exists(log):
+    rows = read_decisions(existing_plan())
+    if args.report:
+        print_report(rows, number(args.after) if args.after else 0)
+        return
+    if not rows:
         print("(no decisions logged)")
         return
-    with open(log, encoding="utf-8") as f:
-        rows = [line.split("\t") for line in f.read().splitlines() if line]
-    print("| " + " | ".join(rows[0]) + " |")
-    print("|" + "|".join(" --- " for _ in rows[0]) + "|")
-    for row in rows[1:]:
-        print("| " + " | ".join(row) + " |")
+    print("| id | choice | why | alternatives | status | reversible |")
+    print("| --- | --- | --- | --- | --- | --- |")
+    for r in rows:
+        print(f"| {r['id']} | {r['choice']} | {r['why']} | {len(r['alts'])} "
+              f"| {r['status']} | {'yes' if r['reversible'] else 'no'} |")
+
+
+def cmd_override(args):
+    path = existing_plan()
+    rows = read_decisions(path)
+    old = find_decision(rows, args.id)
+    if re.fullmatch(r"[A-Za-z]", args.to):
+        index = ord(args.to.upper()) - ord("A")
+        if index >= len(old["alts"]):
+            raise PlanError(f"{old['id']} has no alternative {args.to}")
+        choice = old["alts"][index]
+    else:
+        choice = args.to
+    why = "operator override" + (f": {args.note}" if args.note else "")
+    new_id = log_decision(path, choice, why, True, files=old["files"],
+                          replaces=old["id"], replaced_status=OVERRIDDEN)
+    shared = set(old["files"])
+    recheck = [r["id"] for r in rows if number(r["id"]) > number(old["id"])
+               and r["status"] == TAKEN and r["alts"]
+               and shared & set(r["files"])]
+    files = ", ".join(old["files"]) or "the code it shaped"
+    grep = f"git log -E --grep '^Decisions:.* {old['id']}( |$)'"
+    steps = [f"Rework {old['id']} -> {one_line(choice)}: change {files} "
+             f"(prior diff: `{grep}`); log new forks with `$MJOLNIR_PLAN "
+             "decide`."]
+    if recheck:
+        steps.append(f"Re-check {', '.join(recheck)}, which share files with "
+                     f"{old['id']}: keep each, or re-decide with "
+                     "`$MJOLNIR_PLAN decide --supersedes <id>`.")
+    steps += ["Run the project's checks and fix code, not tests. Use skills: "
+              "`principle-no-gaming`.",
+              "Verify on the real artifact by running the feature. Use "
+              "skills: `principle-prove-it-works`.",
+              f"Commit as `Rework {old['id']}: <summary>` with a "
+              f"`Decisions: {new_id}` trailer, without pushing."]
+    for step in steps:
+        todo_ok("append", path, step)
+    print(new_id)
 
 
 def cmd_brief(args):
@@ -258,10 +384,18 @@ def main():
     p.add_argument("--reason", required=True)
     p.set_defaults(func=cmd_reroute)
 
-    p = sub.add_parser("decide", help="log a decision")
+    p = sub.add_parser("decide", help="log a decision; prints its id")
     p.add_argument("--choice", required=True)
     p.add_argument("--why", required=True)
     p.add_argument("--irreversible", action="store_true")
+    p.add_argument("--alt", action="append", default=[],
+                   help="a rejected alternative; repeat, lettered A, B, C")
+    p.add_argument("--title", help="background title, e.g. 'Why not redis?'")
+    p.add_argument("--impact", type=int, choices=IMPACTS, default=1,
+                   help="how much changes if overridden, 3 = most")
+    p.add_argument("--files", help="comma-separated files the choice shaped")
+    p.add_argument("--supersedes", metavar="ID",
+                   help="a decision this one re-decides after an override")
     p.set_defaults(func=cmd_decide)
 
     p = sub.add_parser("fail", help="log a failed attempt at the current step")
@@ -269,8 +403,20 @@ def main():
     p.add_argument("--outcome", required=True)
     p.set_defaults(func=cmd_fail)
 
-    sub.add_parser("decisions", help="print the decision log") \
-        .set_defaults(func=cmd_decisions)
+    p = sub.add_parser("decisions", help="print the decision log")
+    p.add_argument("--report", action="store_true",
+                   help="reviewable decisions in lplan shape")
+    p.add_argument("--after", metavar="ID",
+                   help="with --report: only decisions logged after ID, "
+                        "without the reply grammar")
+    p.set_defaults(func=cmd_decisions)
+
+    p = sub.add_parser("override", help="replace a decision, append rework")
+    p.add_argument("id", help="decision id, e.g. D3")
+    p.add_argument("--to", required=True,
+                   help="alternative letter, or the operator's own choice")
+    p.add_argument("--note", help="operator's reason or wording")
+    p.set_defaults(func=cmd_override)
 
     p = sub.add_parser("brief", help="print a sub-agent prompt")
     p.add_argument("--goal", required=True, help="one sentence")

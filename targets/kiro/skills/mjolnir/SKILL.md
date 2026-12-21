@@ -135,7 +135,8 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Follow the operator"
 
 1. Classify each new operator message as a question (answer it, then
    continue), a steer inside the route (adapt with `$MJOLNIR_TODO insert`,
-   `append`, or `strike`, announce in one line), or a new route.
+   `append`, or `strike`, or a decision override per the playbook's
+   Override section; announce in one line), or a new route.
 2. New route: `$MJOLNIR_PLAN reroute <playbook> --reason '<why>'`, announce
    it, and go back to Step 3.
 3. An operator stop halts all work; sub-agents report where they stand.
@@ -154,7 +155,8 @@ $MJOLNIR_TILING activity set "mjolnir(<playbook>): Verify and report"
 2. Write the reply in the playbook's Reply shape per principle-no-yapping:
    evidence verbatim, claims labelled measured/inferred/guess, each applied
    principle and the choice it changed (only principle skills loaded this
-   session), and the decisions from `$MJOLNIR_PLAN decisions`.
+   session), and the decisions from `$MJOLNIR_PLAN decisions`, or
+   `decisions --report` when the playbook's Reply names it.
 
 
 ## Completion

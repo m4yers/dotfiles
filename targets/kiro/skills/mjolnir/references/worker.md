@@ -18,4 +18,5 @@ Read these before anything else in your prompt.
    (principle-no-gaming).
 7. Any sub-agent you start gets the same first line your prompt had.
 8. Report: goal, files changed, evidence (commands and output verbatim),
-   decisions made, open issues.
+   decisions made (each as choice, why, rejected alternatives, files),
+   open issues.
